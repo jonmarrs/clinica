@@ -118,6 +118,10 @@ def test_save_participants_sessions(tmp_path):
         "ses-M000.nii.gz",
         "sub-01_ses-M000.json",
         "sub-01_ses-M000_trc-18FAV45_pet.nii.gz",
+        # The pattern embedded in a larger component is not a subject/session.
+        "mysub-01/ses-M000/pet/foo.nii.gz",
+        "sub-01/ses-M000-foo/pet/foo.nii.gz",
+        "foo/sub-01/ses-M000bar-baz/x.nii.gz",
     ],
 )
 def test_get_subject_id_error(filename):
@@ -144,6 +148,10 @@ def test_get_subject_id_error(filename):
             "foo/bar/baz/sub-foo/ses-bar/foooo/sub-01_ses-M000_foo.json",
             "sub-foo_ses-bar",
         ),
+        (
+            r"sub-01\ses-M000\pet\sub-01_ses-M000_trc-18FAV45_pet.nii.gz",
+            "sub-01_ses-M000",
+        ),
     ],
 )
 def test_get_subject_id(filename, expected):
@@ -169,17 +177,24 @@ def test_get_filename_no_ext(filename, expected):
     assert get_filename_no_ext(filename) == expected
 
 
-def test_extract_image_ids_error():
+@pytest.mark.parametrize(
+    "filename",
+    [
+        "foo.bar",
+        # The pattern embedded in a larger entity is not a subject/session.
+        "notsub-01_ses-M000_t1w.nii.gz",
+        "x_sub-01_ses-M000_t1w.nii.gz",
+        "sub-01_ses-M000-foo_t1w.nii.gz",
+    ],
+)
+def test_extract_image_ids_error(filename):
     from clinica.utils.filemanip import extract_image_ids
 
     with pytest.raises(
         ValueError,
-        match=(
-            "Input filename foo.bar is not in a BIDS or CAPS compliant format. "
-            "It does not contain the subject and session information."
-        ),
+        match="is not in a BIDS or CAPS compliant format",
     ):
-        extract_image_ids(["foo.bar"])
+        extract_image_ids([filename])
 
 
 def test_extract_image_ids():
@@ -191,9 +206,12 @@ def test_extract_image_ids():
                 "sub-01/ses-M000/pet/sub-01_ses-M000_trc-18FAV45_pet.nii.gz",
                 "foo/bar/baz/sub-foo/ses-bar/foooo/sub-01_ses-M000_foo.json",
                 "sub-01_ses-M000.tar.gz",
+                # FreeSurfer CAPS layout: ID is a whole directory component.
+                "/caps/subjects/sub-01/ses-M000/t1/freesurfer_cross_sectional/"
+                "sub-01_ses-M000/mri/aparc.a2009s+aseg.mgz",
             ]
         )
-        == ["sub-01_ses-M000"] * 3
+        == ["sub-01_ses-M000"] * 4
     )
 
 
