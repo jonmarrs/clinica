@@ -3,8 +3,14 @@ from unittest.mock import patch
 import numpy as np
 import pandas as pd
 import pytest
-from pydicom.dataset import Dataset
+from pydicom import dcmwrite
+from pydicom.dataset import Dataset, FileMetaDataset
 from pydicom.multival import MultiValue
+from pydicom.uid import (
+    ExplicitVRLittleEndian,
+    PositronEmissionTomographyImageStorage,
+    generate_uid,
+)
 
 from clinica.converters.aibl_to_bids.utils.bids import Modality
 from clinica.converters.aibl_to_bids.utils.json import (
@@ -193,6 +199,104 @@ def test_get_default_for_modality(modality, length):
     from clinica.converters.aibl_to_bids.utils.json import _get_dicom_tags_and_defaults
 
     assert len(_get_dicom_tags_and_defaults(modality)) == length
+
+
+def write_pet_dicoms(folder, frames, slice_positions=(0, 2)):
+    """Write a PET series starting at 10:50:00, from the acquisition time and the duration in ms of its frames."""
+    for i, (acquisition_time, duration) in enumerate(frames):
+        for position in slice_positions:
+            image = Dataset()
+            image.file_meta = FileMetaDataset()
+            image.file_meta.TransferSyntaxUID = ExplicitVRLittleEndian
+            image.file_meta.MediaStorageSOPClassUID = (
+                PositronEmissionTomographyImageStorage
+            )
+            image.file_meta.MediaStorageSOPInstanceUID = generate_uid()
+            image.SeriesTime = "105000"
+            image.AcquisitionTime = acquisition_time
+            image.ActualFrameDuration = duration
+            # Mid-point of the frame, as set by many scanners
+            image.FrameReferenceTime = duration / 2
+            image.ImagePositionPatient = [0, 0, position]
+            image.DecayCorrection = "START"
+            image.SOPClassUID = image.file_meta.MediaStorageSOPClassUID
+            image.SOPInstanceUID = image.file_meta.MediaStorageSOPInstanceUID
+            dcmwrite(folder / f"{i}_{position}.dcm", image, enforce_file_format=True)
+
+
+@pytest.mark.parametrize(
+    "frames, expected_starts, expected_durations",
+    [
+        ([("105000", 1200000)], [0], [1200]),
+        ([("105100", 1200000)], [60], [1200]),
+        (
+            [("105000", 60000), ("105100", 120000), ("105300", 300000)],
+            [0, 60, 180],
+            [60, 120, 300],
+        ),
+        (
+            [("105300", 300000), ("105100", 120000), ("105000", 60000)],
+            [0, 60, 180],
+            [60, 120, 300],
+        ),
+    ],
+    ids=["static", "static with delay", "dynamic", "dynamic with unordered files"],
+)
+def test_get_json_data_frame_times(
+    tmp_path, frames, expected_starts, expected_durations
+):
+    from clinica.converters.aibl_to_bids.utils.json import get_json_data
+
+    write_pet_dicoms(tmp_path, frames)
+    metadata = get_json_data(tmp_path, Modality.PIB)
+
+    assert metadata.loc["FrameTimesStart", "Value"] == expected_starts
+    assert metadata.loc["FrameDuration", "Value"] == expected_durations
+    assert metadata.loc["ScanStart", "Value"] == expected_starts[0]
+    assert metadata.loc["ImageDecayCorrectionTime", "Value"] == expected_starts[0]
+
+
+def test_get_json_data_frame_times_several_bed_positions(tmp_path):
+    """Slices acquired one after the other belong to the same frame."""
+    from clinica.converters.aibl_to_bids.utils.json import get_json_data
+
+    write_pet_dicoms(tmp_path, [("105200", 120000)], slice_positions=(4, 6))
+    write_pet_dicoms(tmp_path, [("105000", 120000)], slice_positions=(0, 2))
+    metadata = get_json_data(tmp_path, Modality.PIB)
+
+    assert metadata.loc["FrameTimesStart", "Value"] == [0]
+    assert metadata.loc["FrameDuration", "Value"] == [120]
+
+
+def test_get_json_data_frame_times_missing_acquisition_time(tmp_path):
+    from clinica.converters.aibl_to_bids.utils.json import get_json_data
+
+    write_pet_dicoms(tmp_path, [("", 1200000)])
+    metadata = get_json_data(tmp_path, Modality.PIB)
+
+    assert metadata.loc["FrameTimesStart", "Value"] == []
+
+
+@pytest.mark.parametrize(
+    "zero, starts, expected",
+    [
+        ("10:50:00", ["105000", "105100"], [0, 60]),
+        ("n/a", ["105000", "105100"], []),
+        ("10:50:00", ["105000", "105100,00"], []),
+        ("10:50:00", [], []),
+    ],
+)
+def test_set_frame_times_relative_to_zero(zero, starts, expected):
+    from clinica.converters.aibl_to_bids.utils.json import (
+        _set_frame_times_relative_to_zero,
+    )
+
+    metadata = pd.DataFrame(
+        {"BIDSname": ["TimeZero", "FrameTimesStart"], "Value": [zero, starts]}
+    ).set_index("BIDSname", drop=False)
+    _set_frame_times_relative_to_zero(metadata)
+
+    assert metadata.loc["FrameTimesStart", "Value"] == expected
 
 
 @patch("clinica.converters.aibl_to_bids.utils.json.cprint")
