@@ -290,7 +290,13 @@ def _update_injected_mass(dcm_result: pd.DataFrame) -> None:
     specific = dcm_result.loc["SpecificRadioactivity", "Value"]
     if injected and specific != "n/a":
         dcm_result.loc["InjectedMass", "Value"] = injected / float(specific)
-        dcm_result.loc["InjectedMassUnits", "Value"] = "mole"
+        dcm_result.loc["InjectedMassUnits", "Value"] = "umol"
+
+
+def _set_injected_radioactivity_from_bq_to_mbq(dcm_result: pd.DataFrame) -> None:
+    """Set InjectedRadioactivity to MBq, as the DICOM PET Isotope module gives RadionuclideTotalDose in Bq."""
+    if injected := dcm_result.loc["InjectedRadioactivity", "Value"]:
+        dcm_result.loc["InjectedRadioactivity", "Value"] = injected / 1e6
 
 
 def _get_dicom_tags_and_defaults(modality: Modality) -> pd.DataFrame:
@@ -312,7 +318,9 @@ def _postprocess_for_pet(metadata: pd.DataFrame):
     _set_decay_time(metadata)
     _check_decay_correction(metadata)
 
+    # SpecificRadioactivity is in Bq/umol, so the mass is computed before converting to MBq
     _update_injected_mass(metadata)
+    _set_injected_radioactivity_from_bq_to_mbq(metadata)
 
 
 def get_json_data(dcm_dir: Path, modality: Modality) -> pd.DataFrame:

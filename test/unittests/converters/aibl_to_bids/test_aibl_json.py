@@ -120,6 +120,38 @@ def test_update_injected_mass(injected, specific, expected):
     assert metadata.loc["InjectedMass", "Value"] == expected
 
 
+def test_postprocess_for_pet_radioactivity_units():
+    """The DICOM header gives the injected dose in Bq and the specific activity in Bq/umol."""
+    from clinica.converters.aibl_to_bids.utils.json import (
+        _get_dicom_tags_and_defaults_pet,
+        _postprocess_for_pet,
+    )
+
+    metadata = _get_dicom_tags_and_defaults_pet()
+    metadata.loc["InjectedRadioactivity", "Value"] = 370000000.0
+    metadata.loc["SpecificRadioactivity", "Value"] = 74000000000.0
+    _postprocess_for_pet(metadata)
+
+    assert metadata.loc["InjectedRadioactivity", "Value"] == 370
+    assert metadata.loc["InjectedRadioactivityUnits", "Value"] == "MBq"
+    assert metadata.loc["InjectedMass", "Value"] == 0.005
+    assert metadata.loc["InjectedMassUnits", "Value"] == "umol"
+
+
+def test_postprocess_for_pet_missing_radioactivity():
+    from clinica.converters.aibl_to_bids.utils.json import (
+        _get_dicom_tags_and_defaults_pet,
+        _postprocess_for_pet,
+    )
+
+    metadata = _get_dicom_tags_and_defaults_pet()
+    _postprocess_for_pet(metadata)
+
+    assert np.isnan(metadata.loc["InjectedRadioactivity", "Value"])
+    assert metadata.loc["InjectedMass", "Value"] == "n/a"
+    assert metadata.loc["InjectedMassUnits", "Value"] == "n/a"
+
+
 def build_dicom_header():
     header = Dataset()
     header.add_new("Time", "TM", "093015")
