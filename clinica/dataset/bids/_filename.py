@@ -121,6 +121,14 @@ class BIDSFileName:
     def from_name(cls, filename: Union[str, PathLike]):
         filename, extension = _split_name_from_extension(filename)
         entities, suffix = _tokenize_filename_no_ext(filename)
+        missing = [entity for entity in ("sub", "ses") if entity not in entities]
+        if missing:
+            raise ValueError(
+                f"A valid BIDS filename should have at least "
+                f"'sub-XXX_ses-YYY_suffix'. The filename {filename} is "
+                f"missing the required entit{'y' if len(missing) == 1 else 'ies'}: "
+                f"{', '.join(missing)}."
+            )
         subject = entities.pop("sub")
         session = entities.pop("ses")
         return cls(
