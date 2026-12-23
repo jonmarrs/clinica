@@ -182,8 +182,9 @@ def read_clinical_data(clinical_data_path: Path) -> pd.DataFrame:
         clinical_data["acq_time"] = pd.to_datetime(
             clinical_data["acq_time"], format="%Y-%m-%d", errors="coerce"
         ).dt.strftime("%Y-%m-%dT%H:%M:%S")
-        clinical_data.fillna("n/a", inplace=True)
-        return clinical_data
+        # Not inplace: filling a numeric column with "n/a" in place
+        # raises a pandas FutureWarning about incompatible dtypes.
+        return clinical_data.fillna("n/a")
 
 
 def _rename_modalities(input_mod: str) -> str:
@@ -371,10 +372,13 @@ def write_sessions(
     ]
     if to_write.empty:
         to_write.loc[0, "source_id"] = participant
-        to_write.fillna("n/a", inplace=True)
+        to_write = to_write.fillna("n/a")
     bids_id = bids_id_factory(StudyName.IXI).from_original_study_id(participant)
     to_write.to_csv(
-        bids_dir / bids_id / f"{bids_id}_sessions.tsv", sep="\t", index=False
+        bids_dir / bids_id / f"{bids_id}_sessions.tsv",
+        sep="\t",
+        index=False,
+        na_rep="n/a",
     )
 
 

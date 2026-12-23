@@ -1,4 +1,5 @@
 import json
+import warnings
 from pathlib import Path
 from unittest.mock import patch
 
@@ -141,7 +142,7 @@ def test_read_clinical_data_error(tmp_path, input: str):
         read_clinical_data(tmp_path)
 
 
-def clinical_data_builder(tmp_path: Path) -> None:
+def clinical_data_builder(tmp_path: Path, subject=None) -> None:
     marital = pd.DataFrame(
         {
             "ID": [1, 2, 4, 3, 5],
@@ -193,19 +194,20 @@ def clinical_data_builder(tmp_path: Path) -> None:
             ],
         }
     )
-    subject = pd.DataFrame(
-        {
-            "IXI_ID": ["1"],
-            "STUDY_DATE": ["2024-08-23"],
-            "SEX_ID (1=m, 2=f)": [2],
-            "ETHNIC_ID": [6],
-            "MARITAL_ID": [1],
-            "OCCUPATION_ID": [8],
-            "QUALIFICATION_ID": [3],
-            "DOB": ["2000-01-01"],
-            "WEIGHT": [80],
-        }
-    )
+    if subject is None:
+        subject = pd.DataFrame(
+            {
+                "IXI_ID": ["1"],
+                "STUDY_DATE": ["2024-08-23"],
+                "SEX_ID (1=m, 2=f)": [2],
+                "ETHNIC_ID": [6],
+                "MARITAL_ID": [1],
+                "OCCUPATION_ID": [8],
+                "QUALIFICATION_ID": [3],
+                "DOB": ["2000-01-01"],
+                "WEIGHT": [80],
+            }
+        )
     with pd.ExcelWriter(tmp_path / "IXI.xls") as writer:
         subject.to_excel(writer, index=False)
         qualif.to_excel(writer, sheet_name="Qualification", index=False)
@@ -225,6 +227,38 @@ def test_read_clinical_data_success(tmp_path):
         .all()
         .all()
     )
+
+
+def test_read_clinical_data_missing_values(tmp_path):
+    """Missing numeric/date values become 'n/a' without a FutureWarning.
+
+    Filling a float column (e.g. weight) with 'n/a' in place raises a
+    pandas FutureWarning about incompatible dtypes.
+    """
+    from clinica.converters.ixi_to_bids._utils import read_clinical_data
+
+    subject = pd.DataFrame(
+        {
+            "IXI_ID": ["1", "2"],
+            "STUDY_DATE": ["2024-08-23", None],
+            "SEX_ID (1=m, 2=f)": [2, 1],
+            "ETHNIC_ID": [6, 1],
+            "MARITAL_ID": [1, 2],
+            "OCCUPATION_ID": [8, 1],
+            "QUALIFICATION_ID": [3, 5],
+            "DOB": ["2000-01-01", "1999-01-01"],
+            "WEIGHT": [80.0, np.nan],
+        }
+    )
+    clinical_data_builder(tmp_path, subject=subject)
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", FutureWarning)
+        clinical_data = read_clinical_data(tmp_path)
+
+    assert clinical_data["source_id"].tolist() == ["IXI001", "IXI002"]
+    assert clinical_data["weight"].tolist() == [80.0, "n/a"]
+    assert clinical_data["acq_time"].tolist() == ["2024-08-23T00:00:00", "n/a"]
 
 
 def test_merge_dti(tmp_path):
@@ -659,6 +693,25 @@ def test_write_sessions(tmp_path):
         )
         is None
     )
+
+
+def test_write_sessions_missing_acq_time(tmp_path):
+    """A missing acquisition time is written as 'n/a', not left empty."""
+    from clinica.converters.ixi_to_bids._utils import write_sessions
+
+    clinical = formatted_clinical_data_builder()
+    clinical.loc[0, "acq_time"] = np.nan
+    (tmp_path / "sub-IXI001").mkdir()
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", FutureWarning)
+        write_sessions(tmp_path, clinical, "IXI001")
+
+    sessions = pd.read_csv(
+        tmp_path / "sub-IXI001" / "sub-IXI001_sessions.tsv",
+        sep="\t",
+        na_filter=False,
+    )
+    assert sessions["acq_time"].tolist() == ["n/a"]
 
 
 def test_write_participants(tmp_path):
