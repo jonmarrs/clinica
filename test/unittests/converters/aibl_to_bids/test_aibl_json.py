@@ -163,6 +163,72 @@ def test_update_injected_mass(injected, specific, expected):
     assert metadata.loc["InjectedMass", "Value"] == expected
 
 
+def test_postprocess_for_pet_radioactivity_units():
+    """The DICOM header gives the injected dose in Bq and the specific activity in Bq/umol."""
+    from clinica.converters.aibl_to_bids.utils.json import _postprocess_for_pet
+
+    metadata = _get_dicom_tags_and_defaults_pet()
+    metadata.loc["InjectedRadioactivity", "Value"] = 370000000.0
+    metadata.loc["SpecificRadioactivity", "Value"] = 74000000000.0
+    _postprocess_for_pet(metadata)
+
+    assert metadata.loc["InjectedRadioactivity", "Value"] == 370
+    assert metadata.loc["InjectedRadioactivityUnits", "Value"] == "MBq"
+    assert metadata.loc["InjectedMass", "Value"] == 0.005
+    assert metadata.loc["InjectedMassUnits", "Value"] == "umol"
+    assert metadata.loc["SpecificRadioactivityUnits", "Value"] == "Bq/micromole"
+
+
+def test_postprocess_for_pet_missing_radioactivity():
+    from clinica.converters.aibl_to_bids.utils.json import _postprocess_for_pet
+
+    metadata = _get_dicom_tags_and_defaults_pet()
+    _postprocess_for_pet(metadata)
+
+    assert np.isnan(metadata.loc["InjectedRadioactivity", "Value"])
+    assert metadata.loc["InjectedMass", "Value"] == "n/a"
+    assert metadata.loc["InjectedMassUnits", "Value"] == "n/a"
+
+
+def test_postprocess_for_pet_missing_specific_radioactivity():
+    """The dose is still converted to MBq when the mass cannot be derived."""
+    from clinica.converters.aibl_to_bids.utils.json import _postprocess_for_pet
+
+    metadata = _get_dicom_tags_and_defaults_pet()
+    metadata.loc["InjectedRadioactivity", "Value"] = 370000000.0
+    _postprocess_for_pet(metadata)
+
+    assert metadata.loc["InjectedRadioactivity", "Value"] == 370
+    assert metadata.loc["InjectedMass", "Value"] == "n/a"
+    assert metadata.loc["InjectedMassUnits", "Value"] == "n/a"
+
+
+@pytest.mark.parametrize(
+    "injected, expected",
+    [
+        (370000000.0, 370),
+        ("370000000", 370),
+        (0, 0),
+        ("n/a", "n/a"),
+        (None, None),
+        (pd.NA, pd.NA),
+    ],
+)
+def test_set_injected_radioactivity_from_bq_to_mbq(injected, expected):
+    from clinica.converters.aibl_to_bids.utils.json import (
+        _set_injected_radioactivity_from_bq_to_mbq,
+    )
+
+    metadata = pd.DataFrame(
+        {"BIDSname": ["InjectedRadioactivity"], "Value": [injected]}, dtype=object
+    ).set_index("BIDSname", drop=False)
+    _set_injected_radioactivity_from_bq_to_mbq(metadata)
+
+    assert metadata.loc["InjectedRadioactivity", "Value"] is expected or (
+        metadata.loc["InjectedRadioactivity", "Value"] == expected
+    )
+
+
 def build_dicom_header():
     header = Dataset()
     header.add_new("Time", "TM", "093015")
