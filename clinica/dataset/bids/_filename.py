@@ -165,7 +165,16 @@ def _tokenize_filename_no_ext(
             "The BIDS entities should be key-value pairs separated by a '-' symbol."
             f"The entities found are: {tokens}."
         )
-    entities = {k: v for k, v in [s.split("-") for s in tokens]}
+    entities: dict[str, str] = {}
+    for token in tokens:
+        key, _, value = token.partition("-")
+        if key in entities:
+            raise ValueError(
+                f"The BIDS entity '{key}' appears more than once in the "
+                f"filename {filename_without_extension}. Each entity "
+                f"should appear at most once."
+            )
+        entities[key] = value
     return entities, suffix
 
 
