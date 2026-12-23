@@ -95,3 +95,33 @@ def test_bids_filename_subject_setter_rejects_path_separators(value):
     with pytest.raises(ValueError, match="not a valid BIDS label"):
         filename.subject = value
     assert filename.name == "sub-01_ses-M00_t1w.nii.gz"
+
+
+@pytest.mark.parametrize(
+    "filename",
+    [
+        "sub-01\x00_ses-M00_t1w.nii.gz",
+        "sub-0\x011_ses-M00_t1w.nii.gz",
+        "sub-01_ses-M00_acq-a\x7fb_t1w.nii.gz",
+        "sub-01_ses-M00_acq-a\u200bb_t1w.nii.gz",
+    ],
+)
+def test_bids_filename_rejects_non_printable_in_labels(filename):
+    with pytest.raises(ValueError, match="non-printable"):
+        BIDSFileName.from_name(filename)
+
+
+@pytest.mark.parametrize("label", ["01\x00", "a\x1bb", "a\u202eb"])
+def test_bids_label_rejects_non_printable(label):
+    with pytest.raises(ValueError, match="non-printable"):
+        BIDSLabel(label)
+
+
+def test_bids_filename_update_entity_rejects_non_printable():
+    filename = BIDSFileName.from_name("sub-01_ses-M00_t1w.nii.gz")
+    with pytest.raises(ValueError, match="non-printable"):
+        filename.update_entity("acq", "a\x00b")
+    # The name must be unchanged and still parseable (a NUL byte could
+    # never be written to disk as part of a file name).
+    assert filename.name == "sub-01_ses-M00_t1w.nii.gz"
+    assert BIDSFileName.from_name(filename.name).name == filename.name
