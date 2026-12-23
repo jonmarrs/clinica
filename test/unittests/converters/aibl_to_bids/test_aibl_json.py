@@ -1,3 +1,4 @@
+import json
 from unittest.mock import patch
 
 import numpy as np
@@ -13,6 +14,25 @@ from clinica.converters.aibl_to_bids.utils.json import (
     _get_dicom_tags_and_defaults_pet,
     _update_metadata_from_image_dicoms,
 )
+
+
+def test_write_json_leaves_out_missing_values(tmp_path):
+    """NaN is not valid JSON, and BIDS accepts neither null nor "n/a" for numerical PET fields."""
+    from clinica.converters.aibl_to_bids.utils.json import write_json
+
+    metadata = pd.DataFrame(
+        {
+            "BIDSname": ["ScanStart", "InjectedRadioactivity", "Units", "Decay", "Foo"],
+            "Value": [0.0, np.nan, "n/a", None, [1, 2]],
+        }
+    )
+    write_json(tmp_path / "pet.json", metadata)
+
+    assert json.loads((tmp_path / "pet.json").read_text()) == {
+        "ScanStart": 0.0,
+        "Units": "n/a",
+        "Foo": [1, 2],
+    }
 
 
 @pytest.mark.parametrize(
@@ -100,7 +120,12 @@ def test_set_decay_time(input, expected):
 
 @pytest.mark.parametrize(
     "injected, specific, expected",
-    [(5, "2", 2.5), (None, "2", "n/a"), (12, "n/a", "n/a")],
+    [
+        (5, "2", 2.5),
+        (None, "2", "n/a"),
+        (np.nan, "2", "n/a"),
+        (12, "n/a", "n/a"),
+    ],
 )
 def test_update_injected_mass(injected, specific, expected):
     from clinica.converters.aibl_to_bids.utils.json import _update_injected_mass
