@@ -70,3 +70,28 @@ def test_bids_filename_rejects_whitespace_in_labels(filename):
 def test_bids_label_rejects_whitespace(label):
     with pytest.raises(ValueError, match="contains whitespace"):
         BIDSLabel(label)
+
+
+@pytest.mark.parametrize("label", ["a/b", "a\\b", "/01", "M00\\"])
+def test_bids_label_rejects_path_separators(label):
+    with pytest.raises(ValueError, match="not a valid BIDS label"):
+        BIDSLabel(label)
+
+
+@pytest.mark.parametrize("value", ["x/y", "x\\y"])
+def test_bids_filename_update_entity_rejects_path_separators(value):
+    filename = BIDSFileName.from_name("sub-01_ses-M00_t1w.nii.gz")
+    with pytest.raises(ValueError, match="not a valid BIDS label"):
+        filename.update_entity("acq", value)
+    # The name must be unchanged and still parseable (a separator would
+    # turn the file name into a path that no longer round-trips).
+    assert filename.name == "sub-01_ses-M00_t1w.nii.gz"
+    assert BIDSFileName.from_name(filename.name).name == filename.name
+
+
+@pytest.mark.parametrize("value", ["a/b", "a\\b"])
+def test_bids_filename_subject_setter_rejects_path_separators(value):
+    filename = BIDSFileName.from_name("sub-01_ses-M00_t1w.nii.gz")
+    with pytest.raises(ValueError, match="not a valid BIDS label"):
+        filename.subject = value
+    assert filename.name == "sub-01_ses-M00_t1w.nii.gz"

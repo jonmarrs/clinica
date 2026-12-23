@@ -48,7 +48,7 @@ class BIDSLabel(str):
 
     _min_size = 1
     _max_size = 100
-    _forbidden_symbols = ("-", "_", ".")
+    _forbidden_symbols = ("-", "_", ".", "/", "\\")
 
     def __new__(cls, string):
         if not cls._min_size <= len(string) <= cls._max_size:
