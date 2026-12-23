@@ -251,7 +251,24 @@ def save_participants_sessions(
 def _check_bids_or_caps_compliance(filename: str, sep: str):
     import re
 
-    m = re.search(sep.join([r"(sub-[a-zA-Z0-9]+)", r"(ses-[a-zA-Z0-9]+)"]), filename)
+    # The subject/session pair must stand on its own: in a path, ``sub-...``
+    # and ``ses-...`` are whole components; in a filename, they are the
+    # leading entities. Without boundaries, a name merely containing the
+    # pattern (``notsub-01_ses-M000_...`` or ``sub-01/ses-M000-foo/...``)
+    # would be misidentified as that subject/session. A whole
+    # ``sub-..._ses-...`` directory component (FreeSurfer CAPS layout)
+    # remains a valid image ID.
+    if sep == "/":
+        pattern = (
+            r"(?<![^/\\])(sub-[a-zA-Z0-9]+)[/\\](ses-[a-zA-Z0-9]+)(?=$|[/\\])"
+        )
+    else:
+        pattern = (
+            r"(?<![^/\\])(sub-[a-zA-Z0-9]+)"
+            + re.escape(sep)
+            + r"(ses-[a-zA-Z0-9]+)(?=$|[_./\\])"
+        )
+    m = re.search(pattern, filename)
     if not m:
         raise ValueError(
             f"Input filename {filename} is not in a BIDS or CAPS compliant format."
