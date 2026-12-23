@@ -430,7 +430,6 @@ def _convert_dicom_to_nifti(
     """Install the requested files in the BIDS  dataset.
     First, the dicom is extracted in a temporary directory
     Second, the dicom extracted is converted in the right place using dcm2niix"""
-    import json
     import subprocess
     import tempfile
     import zipfile
@@ -457,12 +456,22 @@ def _convert_dicom_to_nifti(
             + ".json",
             str(bids_path) + ".json",
         )
-    # Add the taskname to the json
-    with open(str(bids_path) + ".json", "r+") as f:
+    _add_task_name_to_json(Path(str(bids_path) + ".json"))
+
+
+def _add_task_name_to_json(json_path: Path) -> None:
+    """Add the task name to the JSON sidecar written by dcm2niix."""
+    import json
+
+    with open(json_path, "r+") as f:
         json_file = json.load(f)
         json_file["TaskName"] = "facesshapesemotion"
         f.seek(0)
         json.dump(json_file, f, indent=4)
+        # The updated sidecar can be shorter than the original one, in
+        # which case the end of the original would be left behind and
+        # the file would no longer be valid JSON.
+        f.truncate()
 
 
 def _select_sessions(x: pd.Series) -> Optional[float]:

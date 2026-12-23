@@ -1,3 +1,4 @@
+import json
 from unittest.mock import patch
 
 import numpy as np
@@ -19,6 +20,33 @@ from clinica.converters.aibl_to_bids.utils.json import (
     _get_dicom_tags_and_defaults_pet,
     _update_metadata_from_image_dicoms,
 )
+
+
+def test_write_json_leaves_out_missing_values(tmp_path):
+    """NaN is not valid JSON, and BIDS accepts neither null nor "n/a" for numerical PET fields."""
+    from clinica.converters.aibl_to_bids.utils.json import write_json
+
+    metadata = pd.DataFrame(
+        {
+            "BIDSname": [
+                "ScanStart",
+                "InjectedRadioactivity",
+                "Units",
+                "Decay",
+                "Foo",
+                "Bar",
+                "Baz",
+            ],
+            "Value": [0.0, np.nan, "n/a", None, [1, 2], np.float32("nan"), pd.NA],
+        }
+    )
+    write_json(tmp_path / "pet.json", metadata)
+
+    assert json.loads((tmp_path / "pet.json").read_text()) == {
+        "ScanStart": 0.0,
+        "Units": "n/a",
+        "Foo": [1, 2],
+    }
 
 
 @pytest.mark.parametrize(
@@ -106,7 +134,16 @@ def test_set_decay_time(input, expected):
 
 @pytest.mark.parametrize(
     "injected, specific, expected",
-    [(5, "2", 2.5), (None, "2", "n/a"), (12, "n/a", "n/a")],
+    [
+        (5, "2", 2.5),
+        (None, "2", "n/a"),
+        (np.nan, "2", "n/a"),
+        (12, "n/a", "n/a"),
+        (5, np.nan, "n/a"),
+        (5, None, "n/a"),
+        (5, 0, "n/a"),
+        ("n/a", "2", "n/a"),
+    ],
 )
 def test_update_injected_mass(injected, specific, expected):
     from clinica.converters.aibl_to_bids.utils.json import _update_injected_mass
@@ -297,6 +334,34 @@ def test_set_frame_times_relative_to_zero(zero, starts, expected):
     _set_frame_times_relative_to_zero(metadata)
 
     assert metadata.loc["FrameTimesStart", "Value"] == expected
+
+
+
+def test_get_json_data_frame_times_incomplete_slice_position(tmp_path):
+    """A slice position missing its last frame must not truncate the series."""
+    from clinica.converters.aibl_to_bids.utils.json import get_json_data
+
+    frames = [("105000", 60000), ("105100", 120000), ("105300", 300000)]
+    write_pet_dicoms(tmp_path, frames, slice_positions=(0,))
+    write_pet_dicoms(tmp_path, frames[:2], slice_positions=(2,))
+    metadata = get_json_data(tmp_path, Modality.PIB)
+
+    assert metadata.loc["FrameTimesStart", "Value"] == [0, 60, 180]
+    assert metadata.loc["FrameDuration", "Value"] == [60, 120, 300]
+
+
+def test_get_json_data_frame_times_duplicate_images(tmp_path):
+    """Duplicate images of a frame (same position, time and duration) count once."""
+    from clinica.converters.aibl_to_bids.utils.json import get_json_data
+
+    write_pet_dicoms(tmp_path, [("105000", 120000)])
+    # Same frame again under different file names
+    for path in list(tmp_path.glob("*.dcm")):
+        (tmp_path / f"copy_{path.name}").write_bytes(path.read_bytes())
+    metadata = get_json_data(tmp_path, Modality.PIB)
+
+    assert metadata.loc["FrameTimesStart", "Value"] == [0]
+    assert metadata.loc["FrameDuration", "Value"] == [120]
 
 
 @patch("clinica.converters.aibl_to_bids.utils.json.cprint")

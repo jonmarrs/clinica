@@ -1276,7 +1276,9 @@ def _merge_philips_diffusion(
             if multipart_id is not None:
                 data = json.load(f)
                 data["MultipartID"] = multipart_id
+                f.seek(0)
                 json.dump(data, f, indent=4)
+                f.truncate()
     except FileNotFoundError:
         cprint(msg=f"the file {json_file} does not exist.", lvl="warning")
 
