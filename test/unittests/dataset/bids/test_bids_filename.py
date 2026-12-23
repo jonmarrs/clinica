@@ -295,3 +295,121 @@ def test_bids_filename_rejects_dotfile_and_trailing_dot_names(filename):
 def test_bids_filename_round_trip_extensions(filename):
     # Compound extensions (.nii.gz) must still split as one extension.
     assert BIDSFileName.from_name(filename).name == filename
+
+
+def test_bids_filename_direct_construction_normalizes_plain_strings():
+    # Direct construction must apply the same normalization as
+    # from_name and the property setters: plain strings for the
+    # suffix/extension used to be stored as-is and then crash with
+    # AttributeError ('str' object has no attribute 'value') on .name.
+    filename = BIDSFileName("01", "M00", "t1w", ".nii.gz", {"acq": "foo"})
+    assert filename.name == "sub-01_ses-M00_acq-foo_t1w.nii.gz"
+    assert filename.suffix == "t1w"
+    assert filename.extension == ".nii.gz"
+    assert BIDSFileName.from_name(filename.name).name == filename.name
+    # Enum members and BIDSLabels keep working as before.
+    filename = BIDSFileName(
+        BIDSLabel("01"), BIDSLabel("M00"), Suffix.T1W, Extension.NIIGZ, {}
+    )
+    assert filename.name == "sub-01_ses-M00_t1w.nii.gz"
+
+
+@pytest.mark.parametrize(
+    "subject,session",
+    [
+        ("bad label", "M00"),
+        ("01", "M 00"),
+        ("a/b", "M00"),
+        (None, "M00"),
+        (["01"], "M00"),
+    ],
+)
+def test_bids_filename_direct_construction_rejects_invalid_subject_session(
+    subject,
+    session,
+):
+    # Without constructor validation these produced names such as
+    # "sub-bad label!_ses-M00_t1w.nii.gz" or "sub-None_..." that
+    # from_name itself rejects.
+    with pytest.raises(ValueError, match="not a valid BIDS label|not a string"):
+        BIDSFileName(subject, session, Suffix.T1W, Extension.NIIGZ, {})
+
+
+@pytest.mark.parametrize(
+    "suffix,extension",
+    [
+        ("T1W", Extension.NIIGZ),
+        ("bogus", Extension.NIIGZ),
+        (Suffix.T1W, ".gz"),
+        (Suffix.T1W, "nii.gz"),
+    ],
+)
+def test_bids_filename_direct_construction_rejects_invalid_suffix_extension(
+    suffix,
+    extension,
+):
+    with pytest.raises(ValueError, match="is not a valid"):
+        BIDSFileName("01", "M00", suffix, extension, {})
+
+
+@pytest.mark.parametrize(
+    "entities",
+    [
+        {"sub": "02"},
+        {"SUB": "02"},
+        {"ses": "M12"},
+        {"acq": "foo", "ACQ": "bar"},
+        {"acq": "a b"},
+        {"a/b": "foo"},
+        {123: "foo"},
+        {"acq": ["foo"]},
+    ],
+)
+def test_bids_filename_direct_construction_rejects_invalid_entities(entities):
+    # A duplicated sub/ses or case-variant entity in the constructor
+    # produced a name that from_name rejects as a duplicate entity.
+    with pytest.raises(ValueError):
+        BIDSFileName("01", "M00", Suffix.T1W, Extension.NIIGZ, entities)
+
+
+@pytest.mark.parametrize("entities", [None, [("acq", "foo")], "acq-foo"])
+def test_bids_filename_direct_construction_rejects_non_dict_entities(entities):
+    with pytest.raises(ValueError, match="entities"):
+        BIDSFileName("01", "M00", Suffix.T1W, Extension.NIIGZ, entities)
+
+
+def test_bids_filename_direct_construction_copies_entities():
+    # Mutating the caller's dict afterwards must not smuggle an
+    # unvalidated entity into the file name.
+    entities = {"acq": "foo"}
+    filename = BIDSFileName("01", "M00", Suffix.T1W, Extension.NIIGZ, entities)
+    entities["sub"] = "02"
+    assert filename.name == "sub-01_ses-M00_acq-foo_t1w.nii.gz"
+
+
+def test_bids_filename_direct_construction_rejects_lying_casefold_entity():
+    with pytest.raises(ValueError, match="cannot be updated or deleted"):
+        BIDSFileName(
+            "01", "M00", Suffix.T1W, Extension.NIIGZ, {_LyingCasefold("sub"): "02"}
+        )
+    filename = BIDSFileName(
+        "01", "M00", Suffix.T1W, Extension.NIIGZ, {_LyingCasefold("acq"): "foo"}
+    )
+    assert filename.name == "sub-01_ses-M00_acq-foo_t1w.nii.gz"
+
+
+class _LyingHash(str):
+    """A str subclass whose __hash__ lies about its value."""
+
+    def __hash__(self):
+        return hash("zzz")
+
+
+def test_bids_filename_direct_construction_rejects_duplicate_entity():
+    # A lying __hash__ lets two equal "acq" keys coexist in one dict;
+    # from_name rejects duplicate entities, so the constructor must
+    # not silently keep the last value either.
+    entities = {"acq": "foo", _LyingHash("acq"): "bar"}
+    assert len(entities) == 2
+    with pytest.raises(ValueError, match="appears more than once"):
+        BIDSFileName("01", "M00", Suffix.T1W, Extension.NIIGZ, entities)

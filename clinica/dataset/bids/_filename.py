@@ -96,6 +96,44 @@ class BIDSFileName:
     _extension: Extension
     entities: dict[BIDSLabel, BIDSLabel]
 
+    def __post_init__(self):
+        # Validate and normalize exactly as ``from_name`` and the
+        # property setters do. Without this, direct construction
+        # bypasses every check: invalid labels, a duplicated
+        # 'sub'/'ses' entity, or case-variant entities produce a name
+        # that ``from_name`` itself rejects, and plain-string
+        # suffix/extension values crash later with AttributeError
+        # ('str' object has no attribute 'value') instead of being
+        # coerced or rejected here.
+        self._subject = BIDSLabel(self._subject)
+        self._session = BIDSLabel(self._session)
+        self._suffix = Suffix(self._suffix)
+        self._extension = Extension(self._extension)
+        if not isinstance(self.entities, dict):
+            raise ValueError(
+                f"The entities of a BIDS file name must be provided as a "
+                f"dict of entity names to labels, not {self.entities!r}."
+            )
+        entities: dict[BIDSLabel, BIDSLabel] = {}
+        for entity_name, entity_value in self.entities.items():
+            entity_name = BIDSLabel(entity_name)
+            _check_not_subject_or_session(entity_name)
+            _check_not_case_variant(entity_name, entities)
+            if entity_name in entities:
+                # Only reachable with a str subclass whose __hash__
+                # lies, letting two equal keys coexist in the caller's
+                # dict; ``from_name`` rejects duplicate entities, so
+                # do not silently keep the last value here either.
+                raise ValueError(
+                    f"The BIDS entity '{entity_name}' appears more than "
+                    f"once in the entities {self.entities}. Each entity "
+                    f"should appear at most once."
+                )
+            entities[entity_name] = BIDSLabel(entity_value)
+        # Store the rebuilt dict so later mutation of the caller's
+        # dict cannot smuggle an unvalidated entity into the name.
+        self.entities = entities
+
     @property
     def subject(self) -> str:
         return self._subject
