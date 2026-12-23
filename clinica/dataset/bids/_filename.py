@@ -51,6 +51,18 @@ class BIDSLabel(str):
     _forbidden_symbols = ("-", "_", ".", "/", "\\")
 
     def __new__(cls, string):
+        if not isinstance(string, str):
+            # Without this, a list/dict is silently stringified into a
+            # label like "['acq']" (len() and iteration succeed on it),
+            # and other types raise a bare TypeError from len().
+            raise ValueError(
+                f"Provided value {string!r} is not a valid BIDS label because "
+                f"it is not a string."
+            )
+        # Normalize to the underlying value: a str Enum (e.g. Suffix.T1W)
+        # validates as its value ("t1w") but str() renders "Suffix.T1W",
+        # which would embed a forbidden '.' in the label.
+        string = str.__str__(string)
         if not cls._min_size <= len(string) <= cls._max_size:
             raise ValueError(
                 f"A string must be between {cls._min_size} and {cls._max_size} to be a valid BIDS label."

@@ -1,6 +1,6 @@
 import pytest
 
-from clinica.dataset.bids._filename import BIDSFileName, BIDSLabel
+from clinica.dataset.bids._filename import BIDSFileName, BIDSLabel, Extension, Suffix
 
 
 def test_bids_filename_round_trip():
@@ -179,3 +179,35 @@ def test_bids_filename_delete_entity_rejects_case_variant_of_existing():
     assert filename.name == "sub-01_ses-M00_acq-foo_t1w.nii.gz"
     filename.delete_entity("acq")
     assert filename.name == "sub-01_ses-M00_t1w.nii.gz"
+
+
+@pytest.mark.parametrize(
+    "label", [["acq"], ("acq",), {"acq": 1}, 123, None, b"acq", 1.5, True]
+)
+def test_bids_label_rejects_non_string(label):
+    with pytest.raises(ValueError, match="not a string"):
+        BIDSLabel(label)
+
+
+def test_bids_filename_update_entity_rejects_non_string_name_and_value():
+    filename = BIDSFileName.from_name("sub-01_ses-M00_t1w.nii.gz")
+    with pytest.raises(ValueError, match="not a string"):
+        filename.update_entity(["acq"], "foo")
+    with pytest.raises(ValueError, match="not a string"):
+        filename.update_entity("acq", ["foo"])
+    # The name must be unchanged and still parseable (a stringified list
+    # would embed "['acq']" in the file name).
+    assert filename.name == "sub-01_ses-M00_t1w.nii.gz"
+    assert BIDSFileName.from_name(filename.name).name == filename.name
+
+
+def test_bids_label_normalizes_str_enum_to_its_value():
+    # Suffix is a str Enum: it validates as "t1w" but str() renders
+    # "Suffix.T1W", which would embed a forbidden "." in the label.
+    assert BIDSLabel(Suffix.T1W) == "t1w"
+    filename = BIDSFileName.from_name("sub-01_ses-M00_t1w.nii.gz")
+    filename.update_entity("run", Suffix.T1W)
+    assert filename.name == "sub-01_ses-M00_run-t1w_t1w.nii.gz"
+    assert BIDSFileName.from_name(filename.name).name == filename.name
+    with pytest.raises(ValueError, match="not a valid BIDS label"):
+        BIDSLabel(Extension.NII)
