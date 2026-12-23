@@ -78,9 +78,9 @@ def test_substract_formatted_times(reference, event, expected):
 def test_format_timezero(input, expected):
     from clinica.converters.aibl_to_bids.utils.json import _format_timezero
 
-    metadata = pd.DataFrame({"BIDSname": ["TimeZero"], "Value": [input]}).set_index(
-        "BIDSname", drop=False
-    )
+    metadata = pd.DataFrame(
+        {"BIDSname": ["TimeZero"], "Value": [input]}, dtype=object
+    ).set_index("BIDSname", drop=False)
     _format_timezero(metadata)
     assert expected == metadata.loc["TimeZero", "Value"]
 

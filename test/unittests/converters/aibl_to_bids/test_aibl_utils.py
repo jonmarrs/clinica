@@ -1,4 +1,5 @@
 import json
+import warnings
 from pathlib import Path
 
 import pandas as pd
@@ -555,6 +556,42 @@ def test_create_sessions_tsv(tmp_path):
     assert_frame_equal(result_sub1, expected_sub1, check_like=True)
     assert_frame_equal(result_sub100, expected_sub100, check_like=True)
     assert_frame_equal(result_sub109, expected_sub109, check_like=True)
+
+
+def test_create_sessions_tsv_missing_value_in_unconverted_session(tmp_path):
+    """Non-regression test for https://github.com/aramis-lab/clinica/issues/1289."""
+    from clinica.converters.aibl_to_bids.utils.clinical import create_sessions_tsv_file
+
+    bids_path = build_bids_dir(tmp_path)
+    clinical_data_dir = build_clinical_data(tmp_path)
+    # ses-M024 has clinical data but no image in the BIDS dataset
+    mmse_file = clinical_data_dir / "aibl_mmse_230ct2024.csv"
+    mmse = pd.read_csv(mmse_file)
+    mmse.loc[len(mmse)] = [100, "m24", -4, "12/01/2101"]
+    mmse.to_csv(mmse_file, index=False)
+    # the CDR is missing for a session which is in the BIDS dataset
+    cdr_file = clinical_data_dir / "aibl_cdr_230ct2024.csv"
+    cdr = pd.read_csv(cdr_file)
+    cdr.loc[(cdr["RID"] == 100) & (cdr["VISCODE"] == "m12"), "CDGLOBAL"] = -4
+    cdr.to_csv(cdr_file, index=False)
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", FutureWarning)
+        create_sessions_tsv_file(
+            bids_dir=bids_path,
+            clinical_data_dir=clinical_data_dir,
+            clinical_specifications_folder=build_sessions_spec(tmp_path),
+        )
+
+    result = pd.read_csv(
+        bids_path / "sub-AIBL100" / "sub-AIBL100_sessions.tsv",
+        sep="\t",
+        keep_default_na=False,
+    )
+    assert result["session_id"].to_list() == ["ses-M000", "ses-M012"]
+    assert result["MMS"].to_list() == [30, 29]
+    assert result["cdr_global"].to_list() == ["0.0", "n/a"]
+    assert result["age"].to_list() == ["n/a", "n/a"]
 
 
 def test_load_metadata_from_pattern_success(tmp_path):
