@@ -346,7 +346,7 @@ def get_filename_no_ext(filename: Union[str, Path]) -> str:
     if not isinstance(filename, Path):
         filename = Path(filename)
     stem = filename.stem
-    while "." in stem:
+    while Path(stem).suffix:
         stem = Path(stem).stem
 
     return stem

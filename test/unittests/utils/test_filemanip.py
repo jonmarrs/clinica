@@ -158,6 +158,9 @@ def test_get_subject_id(filename, expected):
         ("foo.nii.gz", "foo"),
         ("sub-01/ses-M000/sub-01_ses-M000.tar.gz", "sub-01_ses-M000"),
         ("foo/bar/baz/foo-bar_baz.niml.dset", "foo-bar_baz"),
+        (".nii.gz", ".nii"),
+        ("foo.", "foo."),
+        (".hidden", ".hidden"),
     ],
 )
 def test_get_filename_no_ext(filename, expected):
