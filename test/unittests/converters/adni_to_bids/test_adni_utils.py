@@ -111,6 +111,41 @@ def test_remove_files_with_unsupported_suffixes(
 
 
 @pytest.mark.parametrize(
+    "filenames, expected",
+    [
+        ({"bold.nii.gz", "bold.json"}, {"bold.nii.gz", "bold.json"}),
+        ({"bold_t2500.nii.gz", "bold_t2500.json"}, {"bold.nii.gz", "bold.json"}),
+        # One image per trigger time: none of them is the full image
+        (
+            {"bold_t1000.nii.gz", "bold_t4000.nii.gz"},
+            {"bold_t1000.nii.gz", "bold_t4000.nii.gz"},
+        ),
+        ({"bold_test.nii.gz"}, {"bold_test.nii.gz"}),
+        # Renaming would overwrite an existing file: leave both as they are
+        (
+            {"bold.nii.gz", "bold_t2500.nii.gz"},
+            {"bold.nii.gz", "bold_t2500.nii.gz"},
+        ),
+    ],
+)
+def test_remove_trigger_time_from_filenames(tmp_path, filenames, expected):
+    from clinica.converters.adni_to_bids._utils import (
+        _remove_trigger_time_from_filenames,
+    )
+
+    for filename in filenames:
+        (tmp_path / f"sub-ADNI001S0001_ses-M000_task-rest_{filename}").touch()
+
+    _remove_trigger_time_from_filenames(
+        tmp_path, "sub-ADNI001S0001_ses-M000_task-rest_bold"
+    )
+
+    assert {f.name for f in tmp_path.iterdir()} == {
+        f"sub-ADNI001S0001_ses-M000_task-rest_{filename}" for filename in expected
+    }
+
+
+@pytest.mark.parametrize(
     "input, expected",
     [
         (
