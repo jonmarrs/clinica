@@ -714,8 +714,14 @@ def _remove_trigger_time_from_filenames(folder: Path, filename: str) -> None:
     pattern = re.compile(rf"{re.escape(filename)}(_t\d+)\.")
     matches = {f: m for f in folder.iterdir() if (m := pattern.match(f.name))}
     if len({m.group(1) for m in matches.values()}) == 1:
-        for file, match in matches.items():
-            file.rename(file.with_name(file.name.replace(match.group(1), "", 1)))
+        renames = {
+            file: file.with_name(filename + file.name[match.end(1) :])
+            for file, match in matches.items()
+        }
+        # Never overwrite an existing file: leave the outputs as they are.
+        if not any(target.exists() for target in renames.values()):
+            for file, target in renames.items():
+                file.rename(target)
 
 
 def _create_file(

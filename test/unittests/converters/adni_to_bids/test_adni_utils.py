@@ -121,6 +121,11 @@ def test_remove_files_with_unsupported_suffixes(
             {"bold_t1000.nii.gz", "bold_t4000.nii.gz"},
         ),
         ({"bold_test.nii.gz"}, {"bold_test.nii.gz"}),
+        # Renaming would overwrite an existing file: leave both as they are
+        (
+            {"bold.nii.gz", "bold_t2500.nii.gz"},
+            {"bold.nii.gz", "bold_t2500.nii.gz"},
+        ),
     ],
 )
 def test_remove_trigger_time_from_filenames(tmp_path, filenames, expected):
