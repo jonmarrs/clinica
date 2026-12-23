@@ -60,6 +60,11 @@ class BIDSLabel(str):
                 f"Provided string '{string}' is not a valid BIDS label because "
                 f"it contains at least one of these characters: {cls._forbidden_symbols}."
             )
+        if any(character.isspace() for character in string):
+            raise ValueError(
+                f"Provided string '{string}' is not a valid BIDS label because "
+                f"it contains whitespace."
+            )
         instance = super().__new__(cls, string)
         return instance
 

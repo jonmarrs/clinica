@@ -1,6 +1,6 @@
 import pytest
 
-from clinica.dataset.bids._filename import BIDSFileName
+from clinica.dataset.bids._filename import BIDSFileName, BIDSLabel
 
 
 def test_bids_filename_round_trip():
@@ -50,3 +50,23 @@ def test_bids_filename_delete_entity_rejects_subject_and_session(entity_name):
     with pytest.raises(ValueError, match="cannot be updated or deleted"):
         filename.delete_entity(entity_name)
     assert filename.name == "sub-01_ses-M00_t1w.nii.gz"
+
+
+@pytest.mark.parametrize(
+    "filename",
+    [
+        "sub- 01_ses-M00_t1w.nii.gz",
+        "sub-01_ses-M 00_t1w.nii.gz",
+        "sub-01_ses-M00_acq-a b_t1w.nii.gz",
+        "sub-01_ses-M00_acq-foo\t_t1w.nii.gz",
+    ],
+)
+def test_bids_filename_rejects_whitespace_in_labels(filename):
+    with pytest.raises(ValueError, match="contains whitespace"):
+        BIDSFileName.from_name(filename)
+
+
+@pytest.mark.parametrize("label", [" 01", "M 00", "a b", "foo\n"])
+def test_bids_label_rejects_whitespace(label):
+    with pytest.raises(ValueError, match="contains whitespace"):
+        BIDSLabel(label)
