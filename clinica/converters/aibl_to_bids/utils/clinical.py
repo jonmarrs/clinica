@@ -40,19 +40,34 @@ def create_participants_tsv_file(
     """
     from clinica.utils.stream import cprint
 
+    from ..._utils import get_rows_of_participants
+
     study = StudyName.AIBL
-    prev_location = ""
 
     specifications = _load_specifications(
         clinical_specifications_folder, "participant.tsv"
     )[[study.value, f"{study.value} location", "BIDS CLINICA"]].dropna()
 
+    id_location = specifications.set_index("BIDS CLINICA").loc[
+        "alternative_id_1", f"{study.value} location"
+    ]
+    file_with_ids = _load_metadata_from_pattern(clinical_data_dir, id_location)
     participant_df = pd.DataFrame()
-    for _, row in specifications.iterrows():
-        if (location := row[f"{study.value} location"]) != prev_location:
-            file_to_read = _load_metadata_from_pattern(clinical_data_dir, location)
-            prev_location = location
-        participant_df[row["BIDS CLINICA"]] = file_to_read[row[study.value]].astype(str)
+    for location, fields in specifications.groupby(
+        f"{study.value} location", sort=False
+    ):
+        file_to_read = file_with_ids
+        if location != id_location:
+            # The participants can be different, or in a different order
+            file_to_read = get_rows_of_participants(
+                _load_metadata_from_pattern(clinical_data_dir, location),
+                participants=file_with_ids["RID"],
+                columns=fields[study.value].to_list(),
+            )
+        for _, row in fields.iterrows():
+            participant_df[row["BIDS CLINICA"]] = file_to_read[row[study.value]].map(
+                str, na_action="ignore"
+            )
 
     # Compute BIDS-compatible participant ID.
     participant_df.insert(

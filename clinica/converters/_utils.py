@@ -15,6 +15,7 @@ from .study_models import BIDSSubjectID, StudyName
 
 __all__ = [
     "create_participants_df",
+    "get_rows_of_participants",
     "run_dcm2niix",
     "write_to_tsv",
     "identify_modality",
@@ -51,6 +52,45 @@ BIDS_VALIDATOR_CONFIG = {
     "error": [],
     "ignoredFiles": [],
 }
+
+
+def get_rows_of_participants(
+    df: pd.DataFrame, participants: pd.Series, columns: list[str]
+) -> pd.DataFrame:
+    """Get the values of the given columns for each of the given participants.
+
+    Clinical data files do not all list the same participants, in the same order, and
+    with the same number of rows. Hence, columns coming from different files can only
+    be put together by matching the identifiers of the participants.
+
+    Parameters
+    ----------
+    df : pd.DataFrame
+        The data in which to look for the participants.
+        The identifiers of the participants should be in a column named "RID".
+
+    participants : pd.Series
+        The RID of the participants. The same RID can be present several times.
+
+    columns : list of str
+        The columns to get.
+
+    Returns
+    -------
+    pd.DataFrame :
+        A dataframe with one row for each item of `participants`, in the same order.
+        If a participant has several rows in `df`, the first one with a value is used.
+        If a participant has none, the values are missing.
+    """
+    # -4 is used for missing values in ADNI and AIBL
+    has_value = df[columns].notna() & ~df[columns].isin([-4, "-4"])
+    rows = (
+        df.loc[has_value.any(axis=1), ["RID", *columns]]
+        .drop_duplicates(subset="RID", keep="first")
+        .set_index("RID")
+        .astype(object)
+    )
+    return rows.reindex(participants).rename_axis("RID").reset_index()
 
 
 def create_participants_df(
@@ -104,6 +144,7 @@ def create_participants_df(
     participant_fields_db = participants_specs[study_name.value]
     field_location = participants_specs[location_name]
     participant_fields_bids = participants_specs["BIDS CLINICA"]
+    id_location = field_location[participant_fields_bids == "alternative_id_1"].iloc[0]
 
     # Extract the list of the available BIDS fields for the dataset
     for i in range(0, len(participant_fields_db)):
@@ -147,6 +188,19 @@ def create_participants_df(
                             file_to_read = file_to_read.assign(
                                 APGEN1=genotype[0], APGEN2=genotype[1]
                             )
+
+                # The rows of the other files do not correspond to the ones of the file
+                # with the participant IDs: ADNIMERGE has one row per visit for instance
+                if field_location[i] == id_location:
+                    file_with_ids = file_to_read
+                else:
+                    file_to_read = get_rows_of_participants(
+                        file_to_read,
+                        participants=file_with_ids["RID"],
+                        columns=participant_fields_db[
+                            field_location == field_location[i]
+                        ].to_list(),
+                    )
 
                 prev_location = location
                 prev_sheet = sheet

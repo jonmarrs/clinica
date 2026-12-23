@@ -56,6 +56,7 @@ def _create_clinical_data(
     if study_name == StudyName.ADNI:
         df_adnimerge = pd.DataFrame(
             {
+                "RID": [1, 2, 3, 4, 5, 6],
                 "PTID": [
                     "001_S_0001",
                     "001_S_0002",
@@ -71,6 +72,7 @@ def _create_clinical_data(
 
         df_apoeres = pd.DataFrame(
             {
+                "RID": [1, 2, 3, 4, 5, 6],
                 "APGEN1": ["3", "3", "3", "3", None, "3"],
                 "GEN2": ["2", "2", "2", "2", None, "2"],
             }
@@ -79,6 +81,7 @@ def _create_clinical_data(
         if adni_genotype:
             df_apoeres = pd.DataFrame(
                 {
+                    "RID": [1, 2, 3, 4, 5, 6],
                     "GENOTYPE": ["3/2", "3/2", "3/2", "3/2", None, "3/2"],
                     "GEN2": ["2", "2", "2", "2", None, "2"],
                 }
@@ -192,6 +195,81 @@ def test_create_participants_df(
         .reset_index(drop=True)
         .equals(expected)
     )
+
+
+@pytest.mark.parametrize("genotype_in_one_column", [True, False])
+def test_create_participants_df_adni_genotypes_match_participants(
+    tmp_path, genotype_in_one_column
+):
+    """ADNIMERGE has one row per visit while APOERES has one row per participant."""
+    import clinica.converters.adni_to_bids as adni_to_bids
+    from clinica.converters._utils import create_participants_df
+
+    specifications = Path(adni_to_bids.__file__).parent / "specifications"
+    df_specifications = pd.read_csv(specifications / "participant.tsv", sep="\t")
+    columns = df_specifications.loc[
+        df_specifications["ADNI location"] == "ADNIMERGE.csv", "ADNI"
+    ]
+    visits = pd.DataFrame(
+        {
+            "RID": [2, 2, 2, 3, 3, 5, 7],
+            "PTID": ["011_S_0002"] * 3
+            + ["022_S_0003"] * 2
+            + ["011_S_0005"]
+            + ["022_S_0007"],
+            "APOE4": [0, 0, 0, 2, 2, 1, 1],
+        }
+    )
+    visits.reindex(columns=columns).to_csv(tmp_path / "ADNIMERGE.csv", index=False)
+    genotypes = pd.DataFrame(
+        {"RID": [5, 3, 9, 2], "GENOTYPE": ["3/4", "4/4", "2/2", "2/3"]}
+    )
+    if not genotype_in_one_column:
+        genotypes[["APGEN1", "APGEN2"]] = genotypes["GENOTYPE"].str.split(
+            "/", expand=True
+        )
+        genotypes = genotypes.drop(columns="GENOTYPE")
+    genotypes.to_csv(tmp_path / "APOERES.csv", index=False)
+
+    result = create_participants_df(
+        StudyName.ADNI,
+        clinical_specifications_folder=specifications,
+        clinical_data_dir=tmp_path,
+        bids_ids=[
+            "sub-ADNI011S0002",
+            "sub-ADNI022S0003",
+            "sub-ADNI011S0005",
+            "sub-ADNI022S0007",
+        ],
+    ).set_index("participant_id")[["apoe4", "apoe_gen1", "apoe_gen2"]]
+
+    known = result.drop(index="sub-ADNI022S0007").astype(int)
+    assert known.loc["sub-ADNI011S0002"].to_list() == [0, 2, 3]
+    assert known.loc["sub-ADNI022S0003"].to_list() == [2, 4, 4]
+    assert known.loc["sub-ADNI011S0005"].to_list() == [1, 3, 4]
+    assert result.loc["sub-ADNI022S0007"].to_list() == [1, "n/a", "n/a"]
+
+
+def test_get_rows_of_participants():
+    from clinica.converters._utils import get_rows_of_participants
+
+    df = pd.DataFrame(
+        {
+            "RID": [4, 2, 2, 3, 3, 9],
+            "APGEN1": [2, -4, 3, None, 4, 2],
+            "APGEN2": [3, -4, 4, None, 4, 2],
+        }
+    )
+
+    result = get_rows_of_participants(
+        df, participants=pd.Series([2, 2, 3, 4, 5]), columns=["APGEN1", "APGEN2"]
+    )
+
+    assert result.index.to_list() == [0, 1, 2, 3, 4]
+    assert result["RID"].to_list() == [2, 2, 3, 4, 5]
+    assert result["APGEN1"].to_list()[:4] == [3, 3, 4, 2]
+    assert result["APGEN2"].to_list()[:4] == [4, 4, 4, 3]
+    assert result.loc[4, ["APGEN1", "APGEN2"]].isna().all()
 
 
 @pytest.mark.parametrize(

@@ -749,3 +749,47 @@ def test_create_participants_tsv(tmp_path):
         }
     ).set_index("participant_id")
     assert_frame_equal(result, expected, check_like=True)
+
+
+def test_create_participants_tsv_genotypes_match_participants(tmp_path):
+    """The genotypes and the demographics are in separate files, which can list
+    different participants, in a different order."""
+    from clinica.converters.aibl_to_bids.utils.clinical import (
+        create_participants_tsv_file,
+    )
+
+    bids_path = tmp_path / "bids"
+    for rid in (1, 2, 3, 4):
+        (bids_path / f"sub-AIBL{rid}").mkdir(parents=True)
+    clinical_data = tmp_path / "clinical"
+    clinical_data.mkdir()
+    pd.DataFrame(
+        {
+            "RID": [1, 2, 3, 4],
+            "PTDOB": ["/1941", "/1942", "/1943", "/1944"],
+            "PTGENDER": [1, 2, 1, 2],
+        }
+    ).to_csv(clinical_data / "aibl_ptdemog_01-Jan-2024.csv", index=False)
+    pd.DataFrame({"RID": [4, 2, 9, 3], "APGEN1": [4, 3, 1, 2]}).to_csv(
+        clinical_data / "aibl_apoeres_01-Jan-2024.csv", index=False
+    )
+
+    create_participants_tsv_file(
+        bids_path, build_participants_spec(tmp_path), clinical_data
+    )
+
+    result = pd.read_csv(
+        bids_path / "participants.tsv", sep="\t", na_filter=False, dtype=str
+    ).set_index("participant_id")
+    assert result["apoe_gen1"].to_dict() == {
+        "sub-AIBL1": "n/a",
+        "sub-AIBL2": "3",
+        "sub-AIBL3": "2",
+        "sub-AIBL4": "4",
+    }
+    assert result["date_of_birth"].to_dict() == {
+        "sub-AIBL1": "1941",
+        "sub-AIBL2": "1942",
+        "sub-AIBL3": "1943",
+        "sub-AIBL4": "1944",
+    }
