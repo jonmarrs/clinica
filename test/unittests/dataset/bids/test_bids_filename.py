@@ -125,3 +125,57 @@ def test_bids_filename_update_entity_rejects_non_printable():
     # never be written to disk as part of a file name).
     assert filename.name == "sub-01_ses-M00_t1w.nii.gz"
     assert BIDSFileName.from_name(filename.name).name == filename.name
+
+
+@pytest.mark.parametrize(
+    "filename",
+    [
+        "sub-01_SUB-02_ses-M00_t1w.nii.gz",
+        "sub-01_ses-M00_SES-M12_t1w.nii.gz",
+        "sub-01_ses-M00_acq-foo_ACQ-bar_t1w.nii.gz",
+    ],
+)
+def test_bids_filename_rejects_case_variant_duplicate_entities(filename):
+    with pytest.raises(ValueError, match="appears more than once"):
+        BIDSFileName.from_name(filename)
+
+
+@pytest.mark.parametrize("entity_name", ["SUB", "Ses"])
+def test_bids_filename_update_entity_rejects_case_variant_subject_and_session(
+    entity_name,
+):
+    filename = BIDSFileName.from_name("sub-01_ses-M00_t1w.nii.gz")
+    with pytest.raises(ValueError, match="cannot be updated or deleted"):
+        filename.update_entity(entity_name, "02")
+    assert filename.name == "sub-01_ses-M00_t1w.nii.gz"
+    assert BIDSFileName.from_name(filename.name).name == filename.name
+
+
+@pytest.mark.parametrize("entity_name", ["SUB", "Ses"])
+def test_bids_filename_delete_entity_rejects_case_variant_subject_and_session(
+    entity_name,
+):
+    filename = BIDSFileName.from_name("sub-01_ses-M00_t1w.nii.gz")
+    with pytest.raises(ValueError, match="cannot be updated or deleted"):
+        filename.delete_entity(entity_name)
+    assert filename.name == "sub-01_ses-M00_t1w.nii.gz"
+
+
+def test_bids_filename_update_entity_rejects_case_variant_of_existing():
+    filename = BIDSFileName.from_name("sub-01_ses-M00_acq-foo_t1w.nii.gz")
+    with pytest.raises(ValueError, match="differs only by case"):
+        filename.update_entity("ACQ", "bar")
+    assert filename.name == "sub-01_ses-M00_acq-foo_t1w.nii.gz"
+    assert BIDSFileName.from_name(filename.name).name == filename.name
+    # The exact spelling still updates in place.
+    filename.update_entity("acq", "bar")
+    assert filename.name == "sub-01_ses-M00_acq-bar_t1w.nii.gz"
+
+
+def test_bids_filename_delete_entity_rejects_case_variant_of_existing():
+    filename = BIDSFileName.from_name("sub-01_ses-M00_acq-foo_t1w.nii.gz")
+    with pytest.raises(ValueError, match="differs only by case"):
+        filename.delete_entity("ACQ")
+    assert filename.name == "sub-01_ses-M00_acq-foo_t1w.nii.gz"
+    filename.delete_entity("acq")
+    assert filename.name == "sub-01_ses-M00_t1w.nii.gz"

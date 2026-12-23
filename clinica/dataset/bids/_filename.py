@@ -151,13 +151,29 @@ class BIDSFileName:
 
     def update_entity(self, entity_name: str, entity_value: str):
         _check_not_subject_or_session(entity_name)
-        self.entities[BIDSLabel(entity_name)] = BIDSLabel(entity_value)
+        entity_name = BIDSLabel(entity_name)
+        _check_not_case_variant(entity_name, self.entities)
+        self.entities[entity_name] = BIDSLabel(entity_value)
 
     def delete_entity(self, entity_name: str):
         _check_not_subject_or_session(entity_name)
         entity_name = BIDSLabel(entity_name)
+        _check_not_case_variant(entity_name, self.entities)
         if entity_name in self.entities:
             self.entities.pop(entity_name)
+
+
+def _check_not_case_variant(entity_name: str, entities: dict):
+    # Entity keys are unique up to case: 'acq' and 'ACQ' in one name are
+    # the same entity spelled twice, which ``from_name`` rejects. Adding
+    # a case variant through ``update_entity`` would produce such a name,
+    # and deleting one would silently leave the existing entity in place.
+    for existing in entities:
+        if existing != entity_name and existing.casefold() == entity_name.casefold():
+            raise ValueError(
+                f"The entity '{entity_name}' differs only by case from the "
+                f"existing entity '{existing}'. Use the existing spelling."
+            )
 
 
 def _check_not_subject_or_session(entity_name: str):
@@ -165,7 +181,7 @@ def _check_not_subject_or_session(entity_name: str):
     # always written first in the file name. Letting them into ``entities``
     # as well would produce a name with a duplicated 'sub'/'ses' entity,
     # which ``from_name`` rejects.
-    if entity_name in ("sub", "ses"):
+    if isinstance(entity_name, str) and entity_name.casefold() in ("sub", "ses"):
         raise ValueError(
             f"The '{entity_name}' entity cannot be updated or deleted through "
             f"the entities dictionary. Use the 'subject'/'session' property "
@@ -199,14 +215,16 @@ def _tokenize_filename_no_ext(
             f"The entities found are: {tokens}."
         )
     entities: dict[str, str] = {}
+    seen: set[str] = set()
     for token in tokens:
         key, _, value = token.partition("-")
-        if key in entities:
+        if key.casefold() in seen:
             raise ValueError(
                 f"The BIDS entity '{key}' appears more than once in the "
                 f"filename {filename_without_extension}. Each entity "
                 f"should appear at most once."
             )
+        seen.add(key.casefold())
         entities[key] = value
     return entities, suffix
 
