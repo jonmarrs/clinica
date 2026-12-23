@@ -162,14 +162,18 @@ class BIDSFileName:
         )
 
     def update_entity(self, entity_name: str, entity_value: str):
-        _check_not_subject_or_session(entity_name)
+        # Normalize through BIDSLabel before the sub/ses check: a str
+        # subclass overriding casefold() could otherwise lie to the
+        # check ("sub" casefolding to something else) and slip a
+        # duplicated 'sub'/'ses' entity into the name.
         entity_name = BIDSLabel(entity_name)
+        _check_not_subject_or_session(entity_name)
         _check_not_case_variant(entity_name, self.entities)
         self.entities[entity_name] = BIDSLabel(entity_value)
 
     def delete_entity(self, entity_name: str):
-        _check_not_subject_or_session(entity_name)
         entity_name = BIDSLabel(entity_name)
+        _check_not_subject_or_session(entity_name)
         _check_not_case_variant(entity_name, self.entities)
         if entity_name in self.entities:
             self.entities.pop(entity_name)
@@ -181,7 +185,7 @@ def _check_not_case_variant(entity_name: str, entities: dict):
     # a case variant through ``update_entity`` would produce such a name,
     # and deleting one would silently leave the existing entity in place.
     for existing in entities:
-        if existing != entity_name and existing.casefold() == entity_name.casefold():
+        if existing != entity_name and str.casefold(existing) == str.casefold(entity_name):
             raise ValueError(
                 f"The entity '{entity_name}' differs only by case from the "
                 f"existing entity '{existing}'. Use the existing spelling."
@@ -193,7 +197,7 @@ def _check_not_subject_or_session(entity_name: str):
     # always written first in the file name. Letting them into ``entities``
     # as well would produce a name with a duplicated 'sub'/'ses' entity,
     # which ``from_name`` rejects.
-    if isinstance(entity_name, str) and entity_name.casefold() in ("sub", "ses"):
+    if isinstance(entity_name, str) and str.casefold(entity_name) in ("sub", "ses"):
         raise ValueError(
             f"The '{entity_name}' entity cannot be updated or deleted through "
             f"the entities dictionary. Use the 'subject'/'session' property "
