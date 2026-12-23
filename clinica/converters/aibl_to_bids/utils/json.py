@@ -3,6 +3,7 @@ This module handles json writing from DICOM for PET modality in AIBL for BIDS 1.
 """
 
 import json
+from collections import defaultdict
 from pathlib import Path
 from typing import Any, Optional, Union
 
@@ -20,13 +21,29 @@ __all__ = ["write_json", "get_json_data"]
 
 
 def write_json(json_path: Path, json_data: pd.DataFrame):
+    """Write the metadata to a BIDS sidecar, leaving out the fields which have no value.
+
+    NaN is not valid JSON and makes the whole sidecar unreadable for strict parsers.
+    """
     with open(json_path, "w") as f:
         f.write(
             json.dumps(
-                {row["BIDSname"]: row["Value"] for _, row in json_data.iterrows()},
+                {
+                    row["BIDSname"]: row["Value"]
+                    for _, row in json_data.iterrows()
+                    if not _is_missing(row["Value"])
+                },
                 indent=4,
             )
         )
+
+
+def _is_missing(value: Any) -> bool:
+    return (
+        value is None
+        or value is pd.NA
+        or (isinstance(value, (float, np.floating)) and np.isnan(value))
+    )
 
 
 def _format_time(timestamp: str) -> str:
@@ -75,8 +92,9 @@ def _get_dicom_tags_and_defaults_pet() -> pd.DataFrame:
                 ),
                 np.nan,
             ],
-            ["FrameTimesStart", ("FrameReferenceTime",), []],
-            ["FrameDuration", ("ActualFrameDuration",), []],
+            # The frames are read from all the images, see _update_frames_from_image_dicoms
+            ["FrameTimesStart", (), []],
+            ["FrameDuration", (), []],
             # Radiochemistry
             [
                 "TracerName",
@@ -235,6 +253,45 @@ def _update_metadata_from_image_dicoms(metadata: pd.DataFrame, dcm_dir: Path) ->
                 )
 
 
+def _get_frames(dcm_dir: Path) -> list[tuple[str, float]]:
+    """Get the acquisition time and the duration (in ms) of each frame, in chronological order.
+
+    The frames of a dynamic series all cover the same slice positions, so there are
+    as many frames as images at a given position. The most complete position is
+    used (a position may be missing an image), and among equally complete
+    positions the earliest one, so that slices acquired one after the other at
+    several bed positions still describe a single frame starting with the first bed.
+    """
+    frames = defaultdict(set)
+    for dcm_file in dcm_dir.rglob("*.dcm"):
+        image = dcmread(
+            dcm_file,
+            stop_before_pixels=True,
+            specific_tags=[
+                "AcquisitionTime",
+                "ActualFrameDuration",
+                "ImagePositionPatient",
+            ],
+        )
+        if image.get("AcquisitionTime") and image.get("ActualFrameDuration"):
+            position = tuple(image.get("ImagePositionPatient") or ())
+            frames[position].add(
+                (image.AcquisitionTime, float(image.ActualFrameDuration))
+            )
+    if not frames:
+        return []
+    return min((sorted(f) for f in frames.values()), key=lambda f: (-len(f), f))
+
+
+def _update_frames_from_image_dicoms(metadata: pd.DataFrame, dcm_dir: Path) -> None:
+    if frames := _get_frames(dcm_dir):
+        metadata.at["ScanStart", "Value"] = frames[0][0]
+        metadata.at["FrameTimesStart", "Value"] = [start for start, _ in frames]
+        metadata.at["FrameDuration", "Value"] = [
+            duration / 1000 for _, duration in frames
+        ]
+
+
 def _format_timezero(dcm_result: pd.DataFrame) -> None:
     """Formats TimeZero if possible, else uses the default value."""
     try:
@@ -260,10 +317,19 @@ def _set_time_relative_to_zero(dcm_result: pd.DataFrame, field: str) -> None:
             )
 
 
-def _set_time_from_ms_to_seconds(dcm_result: pd.DataFrame, field: str) -> None:
-    """Set time to seconds for FrameTimeStart and FrameDuration which are encoded as list(float), given in ms."""
-    if start := dcm_result.loc[field, "Value"]:
-        dcm_result.loc[field, "Value"] = start / 1000
+def _set_frame_times_relative_to_zero(dcm_result: pd.DataFrame) -> None:
+    """Computes the start of each frame compared to TimeZero, or an empty list if a time is not available."""
+    try:
+        starts = [
+            _substract_formatted_times(
+                reference_time=dcm_result.loc["TimeZero", "Value"],
+                event_time=_format_time(start),
+            )
+            for start in dcm_result.loc["FrameTimesStart", "Value"]
+        ]
+    except ValueError:
+        starts = []
+    dcm_result.at["FrameTimesStart", "Value"] = starts
 
 
 def _check_decay_correction(dcm_result: pd.DataFrame) -> None:
@@ -288,9 +354,29 @@ def _set_decay_time(dcm_result: pd.DataFrame) -> None:
 def _update_injected_mass(dcm_result: pd.DataFrame) -> None:
     injected = dcm_result.loc["InjectedRadioactivity", "Value"]
     specific = dcm_result.loc["SpecificRadioactivity", "Value"]
-    if injected and specific != "n/a":
-        dcm_result.loc["InjectedMass", "Value"] = injected / float(specific)
-        dcm_result.loc["InjectedMassUnits", "Value"] = "mole"
+    if _is_missing(injected) or _is_missing(specific):
+        return
+    try:
+        specific = float(specific)
+        injected = float(injected)
+    except (TypeError, ValueError):
+        return
+    if specific:
+        # Bq / (Bq/micromole) = micromole
+        dcm_result.loc["InjectedMass", "Value"] = injected / specific
+        dcm_result.loc["InjectedMassUnits", "Value"] = "umol"
+
+
+def _set_injected_radioactivity_from_bq_to_mbq(dcm_result: pd.DataFrame) -> None:
+    """Set InjectedRadioactivity to MBq, as the DICOM PET Isotope module gives RadionuclideTotalDose in Bq."""
+    injected = dcm_result.loc["InjectedRadioactivity", "Value"]
+    if _is_missing(injected):
+        return
+    try:
+        injected = float(injected)
+    except (TypeError, ValueError):
+        return
+    dcm_result.loc["InjectedRadioactivity", "Value"] = injected / 1e6
 
 
 def _get_dicom_tags_and_defaults(modality: Modality) -> pd.DataFrame:
@@ -306,18 +392,20 @@ def _postprocess_for_pet(metadata: pd.DataFrame):
     # Injection Start in BIDS is the difference between Time Zero and the beginning of injection
     # RQ : can be negative
     _set_time_relative_to_zero(metadata, field="InjectionStart")
-    _set_time_from_ms_to_seconds(metadata, "FrameTimesStart")
-    _set_time_from_ms_to_seconds(metadata, "FrameDuration")
+    _set_frame_times_relative_to_zero(metadata)
 
     _set_decay_time(metadata)
     _check_decay_correction(metadata)
 
+    # SpecificRadioactivity is in Bq/umol, so the mass is computed before converting to MBq
     _update_injected_mass(metadata)
+    _set_injected_radioactivity_from_bq_to_mbq(metadata)
 
 
 def get_json_data(dcm_dir: Path, modality: Modality) -> pd.DataFrame:
     metadata = _get_dicom_tags_and_defaults(modality)
     _update_metadata_from_image_dicoms(metadata, dcm_dir)
     if modality in (Modality.AV45, Modality.FLUTE, Modality.PIB):
+        _update_frames_from_image_dicoms(metadata, dcm_dir)
         _postprocess_for_pet(metadata)
     return metadata

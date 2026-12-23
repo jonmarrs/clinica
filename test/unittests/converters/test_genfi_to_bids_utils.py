@@ -1,3 +1,4 @@
+import json
 import math
 import re
 
@@ -804,3 +805,35 @@ def test_merge_clinical_data_list_into_df_in_sessions():
     )
 
     assert_frame_equal(out, FULL_SPECS_DF)
+
+
+@pytest.mark.parametrize(
+    "number_of_parts, run_number, expected",
+    [
+        (5, "run-01", {"EchoTime": 0.09, "MultipartID": "dwi_1"}),
+        (9, "run-01", {"EchoTime": 0.09, "MultipartID": "dwi_2"}),
+        (9, "run-05", {"EchoTime": 0.09, "MultipartID": "dwi_1"}),
+    ],
+)
+def test_merge_philips_diffusion(tmp_path, number_of_parts, run_number, expected):
+    from clinica.converters.genfi_to_bids._utils import _merge_philips_diffusion
+
+    json_file = tmp_path / "sub-GRN001_ses-M000_run-01_dwi.json"
+    # A wide indent makes the original file longer than the updated one
+    json_file.write_text(json.dumps({"EchoTime": 0.09}, indent=100))
+
+    _merge_philips_diffusion(json_file, number_of_parts, run_number)
+
+    assert json.loads(json_file.read_text()) == expected
+
+
+def test_merge_philips_diffusion_single_part(tmp_path):
+    from clinica.converters.genfi_to_bids._utils import _merge_philips_diffusion
+
+    json_file = tmp_path / "sub-GRN001_ses-M000_dwi.json"
+    json_file.write_text('{"EchoTime": 0.09}')
+
+    with pytest.warns(UserWarning, match="Unexpected number of splits 1"):
+        _merge_philips_diffusion(json_file, 1, "run-01")
+
+    assert json_file.read_text() == '{"EchoTime": 0.09}'
