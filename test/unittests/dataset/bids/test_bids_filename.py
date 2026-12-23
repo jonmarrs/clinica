@@ -211,3 +211,53 @@ def test_bids_label_normalizes_str_enum_to_its_value():
     assert BIDSFileName.from_name(filename.name).name == filename.name
     with pytest.raises(ValueError, match="not a valid BIDS label"):
         BIDSLabel(Extension.NII)
+
+
+class _LyingCasefold(str):
+    """A str subclass whose casefold() lies about its value."""
+
+    def casefold(self):
+        return "xyz"
+
+
+@pytest.mark.parametrize("entity_name", ["sub", "SUB", "ses", "Ses"])
+def test_bids_filename_update_entity_rejects_lying_casefold_subject_and_session(
+    entity_name,
+):
+    filename = BIDSFileName.from_name("sub-01_ses-M00_t1w.nii.gz")
+    with pytest.raises(ValueError, match="cannot be updated or deleted"):
+        filename.update_entity(_LyingCasefold(entity_name), "02")
+    assert filename.name == "sub-01_ses-M00_t1w.nii.gz"
+    assert BIDSFileName.from_name(filename.name).name == filename.name
+
+
+@pytest.mark.parametrize("entity_name", ["sub", "SUB", "ses", "Ses"])
+def test_bids_filename_delete_entity_rejects_lying_casefold_subject_and_session(
+    entity_name,
+):
+    filename = BIDSFileName.from_name("sub-01_ses-M00_t1w.nii.gz")
+    with pytest.raises(ValueError, match="cannot be updated or deleted"):
+        filename.delete_entity(_LyingCasefold(entity_name))
+    assert filename.name == "sub-01_ses-M00_t1w.nii.gz"
+
+
+def test_bids_filename_update_entity_lying_casefold_normal_entity_still_works():
+    # Normalization must not break ordinary entities passed as a str
+    # subclass: the stored key is the plain underlying value.
+    filename = BIDSFileName.from_name("sub-01_ses-M00_t1w.nii.gz")
+    filename.update_entity(_LyingCasefold("acq"), "foo")
+    assert filename.name == "sub-01_ses-M00_acq-foo_t1w.nii.gz"
+    assert BIDSFileName.from_name(filename.name).name == filename.name
+    filename.delete_entity(_LyingCasefold("acq"))
+    assert filename.name == "sub-01_ses-M00_t1w.nii.gz"
+
+
+def test_bids_filename_case_variant_check_ignores_lying_casefold_existing_key():
+    # Even a lying-casefold key planted directly in entities (bypassing
+    # from_name/update_entity) must not let a case variant slip in.
+    filename = BIDSFileName.from_name("sub-01_ses-M00_t1w.nii.gz")
+    filename.entities[_LyingCasefold("acq")] = BIDSLabel("foo")
+    with pytest.raises(ValueError, match="differs only by case"):
+        filename.update_entity("ACQ", "bar")
+    with pytest.raises(ValueError, match="differs only by case"):
+        filename.delete_entity("ACQ")
