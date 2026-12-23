@@ -132,12 +132,27 @@ class BIDSFileName:
         )
 
     def update_entity(self, entity_name: str, entity_value: str):
+        _check_not_subject_or_session(entity_name)
         self.entities[BIDSLabel(entity_name)] = BIDSLabel(entity_value)
 
     def delete_entity(self, entity_name: str):
+        _check_not_subject_or_session(entity_name)
         entity_name = BIDSLabel(entity_name)
         if entity_name in self.entities:
             self.entities.pop(entity_name)
+
+
+def _check_not_subject_or_session(entity_name: str):
+    # Subject and session are stored separately from the other entities and
+    # always written first in the file name. Letting them into ``entities``
+    # as well would produce a name with a duplicated 'sub'/'ses' entity,
+    # which ``from_name`` rejects.
+    if entity_name in ("sub", "ses"):
+        raise ValueError(
+            f"The '{entity_name}' entity cannot be updated or deleted through "
+            f"the entities dictionary. Use the 'subject'/'session' property "
+            f"of BIDSFileName instead."
+        )
 
 
 def _tokenize_filename_no_ext(
