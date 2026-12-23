@@ -244,7 +244,6 @@ def create_sessions_tsv_file(
 
         # in case there is a session in clinical data that was not actually converted
         sessions.dropna(subset=["session_id"], inplace=True)
-        sessions.fillna("n/a", inplace=True)
 
         bids_id = bids_id_factory(StudyName.AIBL).from_original_study_id(str(rid))
         sessions.to_csv(
@@ -252,6 +251,7 @@ def create_sessions_tsv_file(
             sep="\t",
             index=False,
             encoding="utf8",
+            na_rep="n/a",
         )
 
 
