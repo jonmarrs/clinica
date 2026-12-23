@@ -248,7 +248,11 @@ def _tokenize_filename_no_ext(
 def _split_name_from_extension(filename: Union[str, PathLike]) -> tuple[str, str]:
     extension = ""
     filename = Path(filename)
-    while "." in filename.name:
+    # Key the loop on the suffix, not on "." in the name: for a dotfile
+    # name (".nii") or a trailing dot ("..._t1w.") Path.suffix is "" and
+    # Path.stem is the name unchanged, so a "."-keyed loop never makes
+    # progress and hangs forever instead of rejecting the name.
+    while filename.suffix:
         extension = filename.suffix + extension
         filename = Path(filename.stem)
     return filename.name, extension

@@ -261,3 +261,37 @@ def test_bids_filename_case_variant_check_ignores_lying_casefold_existing_key():
         filename.update_entity("ACQ", "bar")
     with pytest.raises(ValueError, match="differs only by case"):
         filename.delete_entity("ACQ")
+
+
+@pytest.mark.parametrize(
+    "filename",
+    [
+        ".nii.gz",
+        ".nii",
+        ".json",
+        "..nii.gz",
+        "sub-01_ses-M00_t1w.",
+        "sub-01_ses-M00_t1w.nii.gz.",
+    ],
+)
+def test_bids_filename_rejects_dotfile_and_trailing_dot_names(filename):
+    # A dotfile name (".nii") or a trailing dot ("..._t1w.") has no
+    # Path.suffix and an unchanged Path.stem, so splitting the extension
+    # by looping while "." is in the name hung forever instead of
+    # rejecting the name.
+    with pytest.raises(ValueError):
+        BIDSFileName.from_name(filename)
+
+
+@pytest.mark.parametrize(
+    "filename",
+    [
+        "sub-01_ses-M00_t1w.nii.gz",
+        "sub-01_ses-M00_t1w.nii",
+        "sub-01_ses-M00_t1w.json",
+        "sub-01_ses-M00_dwi.bval",
+    ],
+)
+def test_bids_filename_round_trip_extensions(filename):
+    # Compound extensions (.nii.gz) must still split as one extension.
+    assert BIDSFileName.from_name(filename).name == filename
