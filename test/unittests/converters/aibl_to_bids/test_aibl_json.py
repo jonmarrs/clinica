@@ -22,8 +22,16 @@ def test_write_json_leaves_out_missing_values(tmp_path):
 
     metadata = pd.DataFrame(
         {
-            "BIDSname": ["ScanStart", "InjectedRadioactivity", "Units", "Decay", "Foo"],
-            "Value": [0.0, np.nan, "n/a", None, [1, 2]],
+            "BIDSname": [
+                "ScanStart",
+                "InjectedRadioactivity",
+                "Units",
+                "Decay",
+                "Foo",
+                "Bar",
+                "Baz",
+            ],
+            "Value": [0.0, np.nan, "n/a", None, [1, 2], np.float32("nan"), pd.NA],
         }
     )
     write_json(tmp_path / "pet.json", metadata)
@@ -125,6 +133,10 @@ def test_set_decay_time(input, expected):
         (None, "2", "n/a"),
         (np.nan, "2", "n/a"),
         (12, "n/a", "n/a"),
+        (5, np.nan, "n/a"),
+        (5, None, "n/a"),
+        (5, 0, "n/a"),
+        ("n/a", "2", "n/a"),
     ],
 )
 def test_update_injected_mass(injected, specific, expected):

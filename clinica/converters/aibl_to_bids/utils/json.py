@@ -38,7 +38,11 @@ def write_json(json_path: Path, json_data: pd.DataFrame):
 
 
 def _is_missing(value: Any) -> bool:
-    return value is None or (isinstance(value, float) and np.isnan(value))
+    return (
+        value is None
+        or value is pd.NA
+        or (isinstance(value, (float, np.floating)) and np.isnan(value))
+    )
 
 
 def _format_time(timestamp: str) -> str:
@@ -300,8 +304,15 @@ def _set_decay_time(dcm_result: pd.DataFrame) -> None:
 def _update_injected_mass(dcm_result: pd.DataFrame) -> None:
     injected = dcm_result.loc["InjectedRadioactivity", "Value"]
     specific = dcm_result.loc["SpecificRadioactivity", "Value"]
-    if not _is_missing(injected) and specific != "n/a":
-        dcm_result.loc["InjectedMass", "Value"] = injected / float(specific)
+    if _is_missing(injected) or _is_missing(specific):
+        return
+    try:
+        specific = float(specific)
+        injected = float(injected)
+    except (TypeError, ValueError):
+        return
+    if specific:
+        dcm_result.loc["InjectedMass", "Value"] = injected / specific
         dcm_result.loc["InjectedMassUnits", "Value"] = "mole"
 
 
