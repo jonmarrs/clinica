@@ -146,3 +146,20 @@ def test_write_scans(tmp_path):
     assert len(tsv_files) == 1
     tsv = pd.read_csv(tsv_files[0], sep="\t")
     assert len(tsv) == 2
+
+
+def test_add_task_name_to_json(tmp_path):
+    import json
+
+    from clinica.converters.ukb_to_bids._utils import _add_task_name_to_json
+
+    json_file = tmp_path / "sub-001_ses-M000_task-facesshapesemotion_bold.json"
+    # A wide indent makes the original file longer than the updated one
+    json_file.write_text(json.dumps({"EchoTime": 0.09}, indent=100))
+
+    _add_task_name_to_json(json_file)
+
+    assert json.loads(json_file.read_text()) == {
+        "EchoTime": 0.09,
+        "TaskName": "facesshapesemotion",
+    }
