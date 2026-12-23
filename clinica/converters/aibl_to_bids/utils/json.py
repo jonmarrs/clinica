@@ -20,13 +20,29 @@ __all__ = ["write_json", "get_json_data"]
 
 
 def write_json(json_path: Path, json_data: pd.DataFrame):
+    """Write the metadata to a BIDS sidecar, leaving out the fields which have no value.
+
+    NaN is not valid JSON and makes the whole sidecar unreadable for strict parsers.
+    """
     with open(json_path, "w") as f:
         f.write(
             json.dumps(
-                {row["BIDSname"]: row["Value"] for _, row in json_data.iterrows()},
+                {
+                    row["BIDSname"]: row["Value"]
+                    for _, row in json_data.iterrows()
+                    if not _is_missing(row["Value"])
+                },
                 indent=4,
             )
         )
+
+
+def _is_missing(value: Any) -> bool:
+    return (
+        value is None
+        or value is pd.NA
+        or (isinstance(value, (float, np.floating)) and np.isnan(value))
+    )
 
 
 def _format_time(timestamp: str) -> str:
@@ -288,8 +304,15 @@ def _set_decay_time(dcm_result: pd.DataFrame) -> None:
 def _update_injected_mass(dcm_result: pd.DataFrame) -> None:
     injected = dcm_result.loc["InjectedRadioactivity", "Value"]
     specific = dcm_result.loc["SpecificRadioactivity", "Value"]
-    if injected and specific != "n/a":
-        dcm_result.loc["InjectedMass", "Value"] = injected / float(specific)
+    if _is_missing(injected) or _is_missing(specific):
+        return
+    try:
+        specific = float(specific)
+        injected = float(injected)
+    except (TypeError, ValueError):
+        return
+    if specific:
+        dcm_result.loc["InjectedMass", "Value"] = injected / specific
         dcm_result.loc["InjectedMassUnits", "Value"] = "mole"
 
 
