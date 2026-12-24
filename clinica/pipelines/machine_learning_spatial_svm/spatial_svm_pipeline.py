@@ -106,6 +106,7 @@ class SpatialSVM(GroupPipeline):
                 )
             caps_files_information = pet_volume_normalized_suvr_pet(
                 acq_label=self.parameters["acq_label"],
+                group_label=self.group_label,
                 suvr_reference_region=self.parameters["suvr_reference_region"],
                 use_brainmasked_image=False,
                 use_pvc_data=self.parameters["use_pvc_data"],
@@ -228,9 +229,9 @@ class SpatialSVM(GroupPipeline):
         elif self.parameters["orig_input_data_ml"] == "pet-volume":
             datasink.inputs.regexp_substitutions = [
                 (
-                    r"(.*)/regularized_image/.*/(.*(sub-(.*)_ses-(.*))_(task.*)_pet(.*))$",
-                    rf"\1/subjects/sub-\4/ses-\5/machine_learning/input_spatial_svm/{self.group_id}"
-                    + r"/\3_\6_spatialregularization\7",
+                    r"(.*)/regularized_image/.*/regularized_((sub-[a-zA-Z0-9]+)_(ses-[a-zA-Z0-9]+)_.*)_pet(\.nii.*)$",
+                    rf"\1/subjects/\3/\4/machine_learning/input_spatial_svm/{self.group_id}"
+                    + r"/\2_spatialregularization\5",
                 ),
                 (
                     r"(.*)json_file/(output_data.json)$",
