@@ -189,19 +189,18 @@ class DualSVMAlgorithm(base.MLAlgorithm):
 
 
 class LogisticReg(base.MLAlgorithm):
-    def _launch_logistic_reg(self, x_train, x_test, y_train, y_test, c):
+    def _get_classifier(self, c: float) -> LogisticRegression:
+        parameters = {"C": c, "tol": 1e-6}
         if self._algorithm_params["balanced"]:
-            classifier = LogisticRegression(
-                penalty=self._algorithm_params["penalty"],
-                tol=1e-6,
-                C=c,
-                class_weight="balanced",
-            )
-        else:
-            classifier = LogisticRegression(
-                penalty=self._algorithm_params["penalty"], tol=1e-6, C=c
-            )
+            parameters["class_weight"] = "balanced"
+        # L2 is the default penalty in all versions of scikit-learn, but the
+        # "penalty" argument itself was removed in version 1.10.
+        if self._algorithm_params["penalty"] != "l2":
+            parameters["penalty"] = self._algorithm_params["penalty"]
+        return LogisticRegression(**parameters)
 
+    def _launch_logistic_reg(self, x_train, x_test, y_train, y_test, c):
+        classifier = self._get_classifier(c)
         classifier.fit(x_train, y_train)
         y_hat_train = classifier.predict(x_train)
         y_hat = classifier.predict(x_test)
@@ -301,18 +300,7 @@ class LogisticReg(base.MLAlgorithm):
         # Mean balanced accuracy
         mean_bal_acc = np.mean(bal_acc_list)
 
-        if self._algorithm_params["balanced"]:
-            classifier = LogisticRegression(
-                C=best_c,
-                penalty=self._algorithm_params["penalty"],
-                tol=1e-6,
-                class_weight="balanced",
-            )
-        else:
-            classifier = LogisticRegression(
-                C=best_c, penalty=self._algorithm_params["penalty"], tol=1e-6
-            )
-
+        classifier = self._get_classifier(best_c)
         classifier.fit(self._x, self._y)
 
         return classifier, {"c": best_c, "balanced_accuracy": mean_bal_acc}

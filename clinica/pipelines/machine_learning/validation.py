@@ -164,12 +164,6 @@ class RepeatedKFoldCV(base.MLValidation):
         async_pool = ThreadPool(self._validation_params["n_threads"])
         async_result = {}
 
-        for i in range(self._validation_params["n_iterations"]):
-            train_index, test_index = self._validation_params["splits_indices"][i]
-            async_result[i] = async_pool.apply_async(
-                self._ml_algorithm.evaluate, (train_index, test_index)
-            )
-
         for r in range(self._validation_params["n_iterations"]):
             async_result[r] = {}
             self._validation_results.append([])
