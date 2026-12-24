@@ -35,7 +35,7 @@ def cli(
     """
     from networkx import Graph
 
-    from clinica.pipelines.anatomical.freesurfer.atlas.cli import (
+    from clinica.pipelines.anatomical.freesurfer.atlas import (
         cli as t1_freesurfer_atlas_cli,
     )
     from clinica.utils.ux import print_end_pipeline

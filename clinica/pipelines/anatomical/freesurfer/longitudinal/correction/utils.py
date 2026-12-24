@@ -299,7 +299,7 @@ def get_processed_images(
                 / f"{participant_id}_{session_id}.long.{participant_id}_{long_id}"
             )
             if atlas:
-                output_file = output_file_pre / "stat" / "rh." / atlas / ".stats"
+                output_file = output_file_pre / "stats" / f"rh.{atlas}.stats"
             else:
                 output_file = output_file_pre / "mri" / "aparc+aseg.mgz"
             if output_file.is_file():

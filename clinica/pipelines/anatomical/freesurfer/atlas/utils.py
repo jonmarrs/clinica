@@ -59,7 +59,7 @@ def compute_atlas(
             )
             freesurfer_cross = subject_dir / subject_id
             try:
-                (substitute_dir / subjid).symlink_to(freesurfer_cross)
+                (substitute_dir / subject_id).symlink_to(freesurfer_cross)
             except FileExistsError as e:
                 if e.errno != errno.EEXIST:  # EEXIST: folder already exists
                     raise e

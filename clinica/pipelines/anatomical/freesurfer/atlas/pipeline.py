@@ -44,11 +44,11 @@ class T1FreeSurferAtlas(Pipeline):
     ) -> List[str]:
         import itertools
 
-        from clinica.pipelines.t1_freesurfer_longitudinal.longitudinal_utils import (
-            grab_image_ids_from_caps_directory,
-        )
-        from clinica.pipelines.t1_freesurfer_longitudinal.t1_freesurfer_longitudinal_correction_utils import (
+        from clinica.pipelines.anatomical.freesurfer.longitudinal.correction.utils import (
             get_processed_images,
+        )
+        from clinica.pipelines.anatomical.freesurfer.longitudinal.utils import (
+            grab_image_ids_from_caps_directory,
         )
         from clinica.utils.filemanip import extract_image_ids
         from clinica.utils.input_files import T1_FS_DESTRIEUX
@@ -165,7 +165,7 @@ class T1FreeSurferAtlas(Pipeline):
         )
 
     def _build_output_node(self):
-        return super().build_output_node()
+        pass
 
     def _build_core_nodes(self):
         import nipype.interfaces.utility as nutil

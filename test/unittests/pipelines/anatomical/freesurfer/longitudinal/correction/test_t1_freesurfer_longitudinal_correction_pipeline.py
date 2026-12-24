@@ -51,3 +51,28 @@ def test_t1_freesurfer_longitudinal_correction_dependencies(tmp_path, mocker):
             ThirdPartySoftware.FREESURFER, SpecifierSet(">=6.0.0"), Version("7.2.1")
         )
     ]
+
+
+def test_t1_freesurfer_longitudinal_correction_with_atlas(tmp_path, mocker):
+    from click.testing import CliRunner
+
+    from clinica.pipelines.anatomical.freesurfer.longitudinal.correction.cli import cli
+
+    mocker.patch(
+        "clinica.pipelines.anatomical.freesurfer.longitudinal.correction.pipeline.T1FreeSurferLongitudinalCorrection"
+    )
+    mocked = mocker.patch(
+        "clinica.pipelines.anatomical.freesurfer.atlas.pipeline.T1FreeSurferAtlas"
+    )
+    (tmp_path / "caps").mkdir()
+    (tmp_path / "atlas").mkdir()
+
+    CliRunner().invoke(
+        cli,
+        [str(tmp_path / "caps"), "--atlas_path", str(tmp_path / "atlas"), "-np", "1"],
+        catch_exceptions=False,
+    )
+
+    mocked.assert_called_once_with(
+        caps_directory=str(tmp_path / "caps"), atlas_path=str(tmp_path / "atlas")
+    )
