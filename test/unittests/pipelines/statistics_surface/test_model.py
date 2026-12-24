@@ -265,6 +265,35 @@ def test_p_value_results():
         assert sub in d
 
 
+def test_statistics_results_without_cluster(tmp_path):
+    """BrainStat returns None for the P-values of the clusters if there is no cluster."""
+    from types import SimpleNamespace
+
+    from scipy.io import loadmat
+
+    from clinica.pipelines.statistics_surface.surfstat.models.results import (
+        StatisticsResults,
+        StatisticsResultsSerializer,
+    )
+
+    model = SimpleNamespace(
+        t=np.zeros((1, 10)),
+        df=17,
+        coef=np.zeros((3, 10)),
+        P={"pval": {"P": np.ones(10), "C": None}},
+        Q=np.ones(10),
+    )
+
+    results = StatisticsResults.from_slm_model(model, np.ones(10) > 0, 0.001, 0.05)
+
+    assert_array_equal(results.corrected_p_values.cluster_pvalues, np.ones(10))
+    serializer = StatisticsResultsSerializer(tmp_path / "out")
+    serializer.save(results, "json")
+    serializer.save(results, "mat")
+    saved = loadmat(tmp_path / "out_correctedPValue.mat")["correctedpvaluesstruct"]
+    assert_array_equal(saved["C"][0, 0], np.ones((1, 10)))
+
+
 def test_statistics_results_serializer(tmp_path):
     import json
 

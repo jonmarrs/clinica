@@ -172,11 +172,15 @@ class StatisticsResults(Results):
             mask,
             threshold_uncorrected_p_value,
         )
+        cluster_pvals = model.P["pval"]["C"]
+        if cluster_pvals is None:
+            # There is no cluster above the threshold
+            cluster_pvals = np.ones_like(corrected_pvals)
         corrected_p_values = CorrectedPValueResults(
             corrected_pvals,
             mask,
             threshold_corrected_p_value,
-            model.P["pval"]["C"],
+            cluster_pvals,
         )
         return cls(
             np.nan_to_num(model.coef),

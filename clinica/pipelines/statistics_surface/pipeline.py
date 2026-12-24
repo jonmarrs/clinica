@@ -19,6 +19,7 @@ class StatisticsSurface(GroupPipeline):
     def _check_pipeline_parameters(self) -> None:
         """Check pipeline parameters."""
         from clinica.utils.exceptions import ClinicaException
+        from clinica.utils.pet import Tracer
 
         from ._utils import get_pet_surface_custom_file, get_t1_freesurfer_custom_file
         from .surfstat import get_t1_freesurfer_custom_file_template
@@ -73,7 +74,9 @@ class StatisticsSurface(GroupPipeline):
                 self.parameters["acq_label"],
                 self.parameters["suvr_reference_region"],
             )
-            self.parameters["measure_label"] = self.parameters["acq_label"]
+            self.parameters["measure_label"] = Tracer(
+                self.parameters["acq_label"]
+            ).value
         else:
             if not all(
                 [self.parameters["custom_file"], self.parameters["measure_label"]]

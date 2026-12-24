@@ -1,7 +1,8 @@
 from pathlib import Path
-from typing import Optional
+from typing import Optional, Union
 
-from clinica.utils.group import GroupID, GroupLabel
+from clinica.utils.group import GroupLabel
+from clinica.utils.pet import SUVRReferenceRegion, Tracer
 
 __all__ = [
     "init_input_node",
@@ -28,20 +29,26 @@ def get_t1_freesurfer_custom_file() -> str:
     )
 
 
-def get_pet_surface_custom_file(acq_label: str, suvr_reference_region: str) -> str:
+def get_pet_surface_custom_file(
+    acq_label: Union[str, Tracer],
+    suvr_reference_region: Union[str, SUVRReferenceRegion],
+) -> str:
     import os
+
+    acq_label = Tracer(acq_label)
+    suvr_reference_region = SUVRReferenceRegion(suvr_reference_region)
 
     return os.path.join(
         "%(subject)s",
         "%(session)s",
         "pet",
         "surface",
-        f"%(subject)s_%(session)s_trc-{acq_label}_pet"
-        f"_space-fsaverage_suvr-{suvr_reference_region}_pvc-iy_hemi-%(hemi)s_fwhm-%(fwhm)s_projection.mgh",
+        f"%(subject)s_%(session)s_trc-{acq_label.value}_pet"
+        f"_space-fsaverage_suvr-{suvr_reference_region.value}_pvc-iy_hemi-%(hemi)s_fwhm-%(fwhm)s_projection.mgh",
     )
 
 
-def init_input_node(parameters: dict, group_id: GroupID, base_dir, subjects_visits_tsv):
+def init_input_node(parameters: dict, group_id, base_dir, subjects_visits_tsv):
     """Initialize the pipeline.
 
     This function will:
@@ -57,6 +64,7 @@ def init_input_node(parameters: dict, group_id: GroupID, base_dir, subjects_visi
 
     group_id: GroupID
         The group ID.
+        This is a GroupID. No type hints because of Nipype.
 
     base_dir : Path
         The path to the pipeline's base directory.
@@ -81,7 +89,9 @@ def init_input_node(parameters: dict, group_id: GroupID, base_dir, subjects_visi
     surfstat_results_dir.mkdir(parents=True, exist_ok=True)
 
     # Save pipeline parameters in JSON file
-    glm_dict = create_glm_info_dictionary(subjects_visits_tsv, parameters)
+    glm_dict = create_glm_info_dictionary(
+        subjects_visits_tsv, group_id.label, parameters
+    )
     with open(surfstat_results_dir / f"{group_id}_glm.json", "w") as json_file:
         json.dump(glm_dict, json_file, indent=4)
 
@@ -189,7 +199,7 @@ def run_clinica_surfstat(
     output_dir,  # Path. no type hint because of Nipype self-contained requirement
     subjects_visits_tsv,  # Path. no type hint because of Nipype self-contained requirement
     pipeline_parameters: dict,
-    group_label: GroupLabel,
+    group_label,  # GroupLabel. no type hint because of Nipype self-contained requirement
 ):
     """Call clinica_surfstat function.
 
@@ -278,7 +288,7 @@ def save_to_caps(
     source_dir,  # Path. no type hint because of Nipype self-contained requirement
     caps_dir,  # Path. no type hint because of Nipype self-contained requirement
     overwrite_caps: bool,
-    group_id: GroupID,
+    group_id,  # GroupID. no type hint because of Nipype self-contained requirement
     glm_type: str,
 ) -> None:
     """Save `source_dir`/ to CAPS folder.
@@ -306,9 +316,9 @@ def save_to_caps(
 
     glm_type = GLMModelType(glm_type)
     if glm_type == GLMModelType.GROUP_COMPARISON:
-        surfstat_folder = f"surfstat_{glm_type}"
+        surfstat_folder = f"surfstat_{glm_type.value}"
     if glm_type == GLMModelType.CORRELATION:
-        surfstat_folder = f"surfstat_{glm_type}_analysis"
+        surfstat_folder = f"surfstat_{glm_type.value}_analysis"
 
     destination_dir = (
         caps_dir.expanduser()
