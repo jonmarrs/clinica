@@ -482,7 +482,7 @@ def _write_scans_tsv(bids_dir: Path, scans_dict: dict) -> None:
                 if mod.name in supported_modalities
             ]:
                 for file in [
-                    file for file in modality.iterdir() if modality.suffix != ".json"
+                    file for file in modality.iterdir() if file.suffix != ".json"
                 ]:
                     f_type = (
                         "T1/DWI/fMRI/FMAP"
@@ -492,9 +492,7 @@ def _write_scans_tsv(bids_dir: Path, scans_dict: dict) -> None:
                     row_to_append = pd.DataFrame(
                         scans_dict[subject][session][f_type], index=[0]
                     )
-                    row_to_append.insert(
-                        0, "filename", f"{modality.name} / {file.name}"
-                    )
+                    row_to_append.insert(0, "filename", f"{modality.name}/{file.name}")
                     scans_df = pd.concat([scans_df, row_to_append])
                 scans_df = scans_df.fillna("n/a")
                 scans_df.to_csv(tsv_file, sep="\t", encoding="utf8", index=False)

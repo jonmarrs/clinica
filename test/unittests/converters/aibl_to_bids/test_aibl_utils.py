@@ -713,13 +713,46 @@ def test_write_scans_tsv(tmp_path):
     result = pd.read_csv(result_list[0], sep="\t")
     expected = pd.DataFrame(
         {
-            "filename": "anat / sub-AIBL1_ses-M000_T1w.nii.gz",
+            "filename": "anat/sub-AIBL1_ses-M000_T1w.nii.gz",
             "acq_time": "2001-01-01T00:00:00",
         },
         index=[0],
     )
 
     assert_frame_equal(result, expected)
+
+
+def test_write_scans_tsv_lists_the_images_only(tmp_path):
+    from clinica.converters.aibl_to_bids.utils.clinical import _write_scans_tsv
+    from clinica.utils.pet import Tracer
+
+    session_path = tmp_path / "sub-AIBL1" / "ses-M000"
+    images = (
+        "anat/sub-AIBL1_ses-M000_T1w.nii.gz",
+        "pet/sub-AIBL1_ses-M000_trc-18FFMM_pet.nii.gz",
+    )
+    for image in images:
+        (session_path / image).parent.mkdir(parents=True)
+        (session_path / image).touch()
+        (session_path / image.replace(".nii.gz", ".json")).touch()
+
+    _write_scans_tsv(
+        tmp_path,
+        {
+            "sub-AIBL1": {
+                "ses-M000": {
+                    "T1/DWI/fMRI/FMAP": {"acq_time": "2001-01-01T00:00:00"},
+                    Tracer.FMM: {"acq_time": "2001-01-02T00:00:00"},
+                }
+            }
+        },
+    )
+
+    result = pd.read_csv(session_path / "sub-AIBL1_ses-M000_scans.tsv", sep="\t")
+    assert dict(zip(result["filename"], result["acq_time"])) == {
+        images[0]: "2001-01-01T00:00:00",
+        images[1]: "2001-01-02T00:00:00",
+    }
 
 
 def test_create_participants_tsv(tmp_path):
