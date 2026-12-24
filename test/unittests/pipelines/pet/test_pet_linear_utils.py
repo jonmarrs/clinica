@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import pytest
 
 from clinica.utils.pet import SUVRReferenceRegion
@@ -65,6 +67,26 @@ def test_rename_into_caps(tmp_path):
     )
     assert b == tmp_path / "sub-01_ses-M000_run-01_space-T1w_rigid.mat"
     assert c is None
+
+
+@pytest.mark.parametrize(
+    "entities",
+    [
+        "sub-01_ses-M000",
+        "sub-01_ses-M000_trc-18FFDG_rec-coregavg",
+        "sub-01_ses-M000_trc-18FFDG_rec-acstat",
+        "sub-01_ses-M000_trc-18FFDG_rec-nacstat",
+        "sub-01_ses-M000_task-rest_trc-18FFDG",
+        "sub-01_ses-M000_task-rest",
+    ],
+)
+def test_get_bids_entities_without_suffix(entities):
+    from clinica.pipelines.pet.linear.utils import _get_bids_entities_without_suffix
+
+    assert (
+        _get_bids_entities_without_suffix(Path(f"{entities}_pet.nii.gz"), suffix="pet")
+        == entities
+    )
 
 
 @pytest.mark.parametrize(

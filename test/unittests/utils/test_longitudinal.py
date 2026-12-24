@@ -8,6 +8,7 @@ import pytest
         (["ses-M000", "ses-M018", "ses-M036"], "long-M000M018M036"),
         (["ses-M018", "ses-M036", "ses-M000"], "long-M000M018M036"),
         (["ses-foo", "ses-bar", "ses-baz", "ses-foobar"], "long-barbazfoofoobar"),
+        (["ses-screening"], "long-screening"),
     ],
 )
 def test_get_long_id(session_ids, expected):

@@ -64,6 +64,8 @@ def test_rename_files(tmp_path):
             "foo/bar/sub-01_ses-M000_space-b0_desc-preproc_dwi.bval",
             "sub-01_ses-M000_space-b0_desc-preproc",
         ),
+        ("sub-01_ses-M000_acq-noddi_dwi.nii.gz", "sub-01_ses-M000_acq-noddi"),
+        ("sub-01_ses-M000_acq-multiband_dwi.nii.gz", "sub-01_ses-M000_acq-multiband"),
     ],
 )
 def test_extract_bids_identifier_from_filename(dwi_filename, expected):

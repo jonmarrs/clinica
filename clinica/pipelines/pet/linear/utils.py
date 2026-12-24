@@ -236,7 +236,7 @@ def _get_bids_entities_without_suffix(filename: Path, suffix: str) -> str:
     """Return the BIDS entities without the suffix from a BIDS path."""
     from clinica.utils.filemanip import get_filename_no_ext
 
-    return get_filename_no_ext(filename).rstrip(f"_{suffix}")
+    return get_filename_no_ext(filename).removesuffix(f"_{suffix}")
 
 
 def _rename_pet_into_caps(

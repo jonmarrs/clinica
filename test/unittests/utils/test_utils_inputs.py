@@ -231,6 +231,10 @@ def test_are_not_multiple_runs(files):
             "sub-01_run-02_T1w.txt",
         ],
         [
+            "sub-01_run-1_T1w.txt",
+            "sub-01_run-11_T1w.txt",
+        ],
+        [
             "bids/sub-01/ses-M000/pet/sub-01_ses-M000_run-01_pet.nii.gz",
             "bids/sub-01/ses-M000/pet/sub-01_ses-M000_run-02_pet.nii.gz",
             "bids/sub-01/ses-M000/pet/sub-01_ses-M000_run-03_pet.nii.gz",
