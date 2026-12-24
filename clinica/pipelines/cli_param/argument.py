@@ -34,7 +34,7 @@ orig_input_data_volume = click.argument(
 
 orig_input_data_ml = click.argument(
     "orig_input_data_ml",
-    type=click.Choice(["t1-volume", "pet-surface"]),
+    type=click.Choice(["t1-volume", "pet-volume"]),
 )
 
 pvc_psf_tsv = click.argument(

@@ -18,7 +18,7 @@ If you installed the core of Clinica, this pipeline needs no further dependencie
 The pipeline can be run with the following command line:
 
 ```shell
-clinica run machinelearning-prepare-spatial-svm [OPTIONS] CAPS_DIRECTORY GROUP_LABEL {t1-volume|pet-surface}
+clinica run machinelearning-prepare-spatial-svm [OPTIONS] CAPS_DIRECTORY GROUP_LABEL {t1-volume|pet-volume}
 ```
 
 where:
