@@ -29,7 +29,7 @@ from ._modality import ADNIModality
     "-m",
     "--modalities",
     multiple=True,
-    type=click.Choice(ADNIModality),
+    type=option.EnumChoice(ADNIModality),
     default=list(ADNIModality),
     help="Convert only the selected modality. By default, all available modalities are converted.",
 )

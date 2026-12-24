@@ -1,6 +1,8 @@
 """Common CLI options used by Clinica tools."""
 
+from enum import Enum
 from multiprocessing import cpu_count
+from typing import Optional, Type
 
 import click
 from click_option_group import optgroup
@@ -10,6 +12,32 @@ option = optgroup.option
 global_option_group = optgroup.group(
     "Options common to all clinica tools", help="Options common to all clinica tools"
 )
+
+
+class EnumChoice(click.Choice):
+    """Choice between the values of an enumeration.
+
+    The value given by the user is converted to the corresponding member of
+    the enumeration.
+
+    This does not rely on the support of enumerations by `click.Choice`, because
+    it expects the values of the members (e.g. '18FAV45') before click 8.2, and
+    their names (e.g. 'AV45') since click 8.2.
+    """
+
+    def __init__(self, enumeration: Type[Enum]):
+        super().__init__([member.value for member in enumeration])
+        self.enumeration = enumeration
+
+    def convert(
+        self,
+        value,
+        param: Optional[click.Parameter],
+        ctx: Optional[click.Context],
+    ) -> Enum:
+        if isinstance(value, self.enumeration):
+            return value
+        return self.enumeration(super().convert(value, param, ctx))
 
 
 def validate_n_procs(ctx, param, value):
