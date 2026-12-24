@@ -882,7 +882,8 @@ def heat_solver_tensor_3D_P1_grad_conj(
     U_h = utils.heat_finite_elt_3D_tensor2(b_h, t_final, t_step, h, g)
 
     u = CL_value
-    u[1:-1, 1:-1, 1:-1] = U_h
+    # b_h was scaled by the volume of a voxel
+    u[1:-1, 1:-1, 1:-1] = U_h / (h * h * h)
 
     return u
 
@@ -997,6 +998,17 @@ def obtain_g_fisher_tensor(dartel_input, FWHM):
     return g, os.path.abspath("./output_fisher_tensor.npy")
 
 
+def get_voxel_size(image) -> float:
+    """Return the voxel size (in mm) of an image with isotropic voxels.
+
+    The elements of `pixdim` following the three spatial dimensions are ignored
+    since their values depend on the software which wrote the image.
+    """
+    import nibabel as nib
+
+    return nib.load(image).header["pixdim"][3]
+
+
 def obtain_time_step_estimation(dartel_input, FWHM, g):
     """
 
@@ -1009,17 +1021,12 @@ def obtain_time_step_estimation(dartel_input, FWHM, g):
     import math
     import os
 
-    import nibabel as nib
     import numpy as np
 
     import clinica.pipelines.machine_learning_spatial_svm.spatial_svm_utils as utils
 
     # obtain voxel size with dartel_input
-    head = nib.load(dartel_input)
-    head_ = head.header
-    for i in range(len(head_["pixdim"])):
-        if head_["pixdim"][i] > 0:
-            h = head_["pixdim"][i]
+    h = utils.get_voxel_size(dartel_input)
 
     error_tol = 0.001  # error for the estimation of the largest eigenvalue
     alpha_time = 0.9  # time_step = alpha_time * (time_step_max)
@@ -1064,11 +1071,7 @@ def heat_solver_equation(input_image, g, FWHM, t_step, dartel_input):
     import clinica.pipelines.machine_learning_spatial_svm.spatial_svm_utils as utils
 
     # obtain voxel size with dartel_input
-    head = nib.load(dartel_input)
-    head_ = head.header
-    for i in range(len(head_["pixdim"])):
-        if head_["pixdim"][i] > 0:
-            h = head_["pixdim"][i]
+    h = utils.get_voxel_size(dartel_input)
 
     sigma = FWHM / (2 * math.sqrt(2 * math.log(2)))  # sigma of voxels
     beta = sigma**2 / 2
