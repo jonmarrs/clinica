@@ -11,12 +11,14 @@ from clinica.utils.atlas import (
     AAL2,
     AICHA,
     LPBA40,
+    AtlasName,
     Hammers,
     JHUDTI811mm,
     JHUTracts01mm,
     JHUTracts251mm,
     JHUTracts501mm,
     Neuromorphometrics,
+    T1AndPetVolumeAtlasName,
 )
 
 
@@ -362,3 +364,11 @@ def test_get_resolution_along_axis_error(test_image):
         ),
     ):
         _get_resolution_along_axis(test_image.header, axis=3)
+
+
+@pytest.mark.parametrize("enumeration", [T1AndPetVolumeAtlasName, AtlasName])
+def test_atlas_name_in_strings(enumeration):
+    """The names of the atlases are used in the names of the output files."""
+    for atlas in enumeration:
+        assert f"space-{atlas}" == "space-" + atlas.value
+        assert str(atlas) == atlas.value

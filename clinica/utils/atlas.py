@@ -30,6 +30,10 @@ class T1AndPetVolumeAtlasName(str, Enum):
     LPBA40 = "LPBA40"
     NEUROMORPHOMETRICS = "Neuromorphometrics"
 
+    def __str__(self) -> str:
+        # Since Python 3.11, f-strings give the name of the member by default
+        return self.value
+
 
 class AtlasName(str, Enum):
     """Possible names for atlases."""
@@ -43,6 +47,10 @@ class AtlasName(str, Enum):
     JHUTract0 = "JHUTracts0"
     JHUTract25 = "JHUTracts25"
     JHUTracts50 = "JHUTracts50"
+
+    def __str__(self) -> str:
+        # Since Python 3.11, f-strings give the name of the member by default
+        return self.value
 
 
 def _get_resolution_along_axis(label_image_header: Nifti1Header, axis: int) -> str:
