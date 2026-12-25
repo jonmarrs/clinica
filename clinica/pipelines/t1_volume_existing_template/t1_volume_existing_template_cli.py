@@ -57,6 +57,7 @@ def cli(
     """
     from clinica.utils.stream import cprint
 
+    from ..t1_volume.t1_volume_utils import save_sessions_with_t1w_image
     from ..t1_volume_dartel2mni import t1_volume_dartel2mni_cli
     from ..t1_volume_parcellation import t1_volume_parcellation_cli
     from ..t1_volume_register_dartel import t1_volume_register_dartel_cli
@@ -72,6 +73,10 @@ def cli(
         "DARTEL template to MNI\n"
         "\tt1-volume-parcellation pipeline: "
         "Atlas statistics"
+    )
+
+    subjects_sessions_tsv = save_sessions_with_t1w_image(
+        bids_directory, subjects_sessions_tsv
     )
 
     cprint("Part 1/4: Running t1-volume-segmentation pipeline")

@@ -57,17 +57,13 @@ def cli(
 
     https://aramislab.paris.inria.fr/clinica/docs/public/latest/Pipelines/T1_Volume/
     """
-    import datetime
-    import os
-
-    from clinica.utils.filemanip import save_participants_sessions
-    from clinica.utils.participant import get_subject_session_list
     from clinica.utils.stream import cprint
 
     from ..t1_volume_create_dartel import t1_volume_create_dartel_cli
     from ..t1_volume_dartel2mni import t1_volume_dartel2mni_cli
     from ..t1_volume_parcellation import t1_volume_parcellation_cli
     from ..t1_volume_tissue_segmentation import t1_volume_tissue_segmentation_cli
+    from .t1_volume_utils import save_sessions_with_t1w_image
 
     cprint(
         "The t1-volume pipeline is divided into 4 parts:\n"
@@ -81,13 +77,9 @@ def cli(
         "Atlas statistics"
     )
 
-    if not subjects_sessions_tsv:
-        participant_ids, session_ids = get_subject_session_list(bids_directory)
-        now = datetime.datetime.now().strftime("%H%M%S")
-        subjects_sessions_tsv = now + "_participants.tsv"
-        save_participants_sessions(
-            participant_ids, session_ids, os.getcwd(), subjects_sessions_tsv
-        )
+    subjects_sessions_tsv = save_sessions_with_t1w_image(
+        bids_directory, subjects_sessions_tsv
+    )
 
     cprint("Part 1/4: Running t1-volume-segmentation pipeline.")
     ctx.invoke(
