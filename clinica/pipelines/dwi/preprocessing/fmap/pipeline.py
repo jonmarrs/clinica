@@ -305,7 +305,11 @@ class DwiPreprocessingUsingPhaseDiffFMap(DWIPreprocessingPipeline):
         # Step 4: Bias correction
         # =======================
         # Use implementation detailed in (Jeurissen et al., 2014)
-        bias = npe.Node(mrtrix3.DWIBiasCorrect(use_ants=True), name="4-RemoveBias")
+        # Nipype only gives the output to the next nodes if its name is set here
+        bias = npe.Node(
+            mrtrix3.DWIBiasCorrect(use_ants=True, out_file="dwi_biascorr.nii.gz"),
+            name="4-RemoveBias",
+        )
 
         # Step 5: Final brainmask
         # =======================

@@ -71,3 +71,30 @@ def test_dwi_preprocessing_using_fmap_dependencies(tmp_path, mocker):
             ThirdPartySoftware.MRTRIX, SpecifierSet(">=0.0.0"), Version("3.0.3")
         ),
     ]
+
+
+def test_dwi_preprocessing_using_fmap_bias_correction_output(tmp_path):
+    """Check that the bias corrected image is available for the next nodes."""
+    from nipype.interfaces.base import isdefined
+
+    from clinica.pipelines.dwi.preprocessing.fmap.pipeline import (
+        DwiPreprocessingUsingPhaseDiffFMap,
+    )
+
+    caps = build_caps_directory(
+        tmp_path / "caps",
+        {
+            "pipelines": {"dwi-preprocessing-using-phasediff-fmap": {}},
+            "subjects": {"sub-01": ["ses-M000"]},
+        },
+    )
+    pipeline = DwiPreprocessingUsingPhaseDiffFMap(
+        caps_directory=str(caps),
+        base_dir=str(tmp_path / "base_dir"),
+        parameters={"low_bval": 5, "use_cuda": False, "initrand": False},
+    )
+    pipeline._build_core_nodes()
+
+    outputs = pipeline.get_node("4-RemoveBias").interface._list_outputs()
+
+    assert isdefined(outputs["out_file"])
