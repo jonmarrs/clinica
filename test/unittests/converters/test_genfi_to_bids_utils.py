@@ -130,6 +130,26 @@ def test_compute_philips_parts(input_df_compute_philips_parts: pd.DataFrame):
     assert_frame_equal(_compute_philips_parts(input_df_compute_philips_parts), expected)
 
 
+def test_compute_runs_without_dwi():
+    from clinica.converters.genfi_to_bids._utils import _compute_runs
+
+    images = pd.DataFrame(
+        {
+            "source_id": ["GRN001", "GRN001", "C9ORF001"],
+            "source_ses_id": [1, 1, 11],
+            "suffix": ["T1w", "T1w", "T2w"],
+            "dir_num": [2, 3, 2],
+        }
+    )
+
+    assert_frame_equal(
+        _compute_runs(images),
+        images.assign(
+            run_num=["run-01", "run-02", "run-01"], number_of_parts=["1", "1", "1"]
+        ),
+    )
+
+
 @pytest.mark.parametrize(
     "input, expected",
     [

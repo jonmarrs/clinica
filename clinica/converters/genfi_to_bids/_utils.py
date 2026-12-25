@@ -825,6 +825,8 @@ def _compute_runs(df: pd.DataFrame) -> pd.DataFrame:
 
 def _compute_number_of_scan_parts(df: pd.DataFrame) -> pd.DataFrame:
     """Compute the number of parts. Explain me please..."""
+    if not df["suffix"].str.contains("dwi", case=False).any():
+        return df.assign(number_of_parts="1")
     df_alt = _compute_philips_parts(df)
     df_parts = df.merge(
         df_alt[["source_id", "source_ses_id", "suffix", "dir_num", "number_of_parts"]],
