@@ -1,4 +1,5 @@
 import os
+from contextlib import contextmanager
 
 
 def get_new_subjects_dir(is_longitudinal, caps_dir, subject_id, session_id):
@@ -39,6 +40,57 @@ def get_new_subjects_dir(is_longitudinal, caps_dir, subject_id, session_id):
     return root_env, sub_id_cmd
 
 
+def _link_freesurfer_files(source, destination):
+    """Create a folder with links to the files of another folder, without the files left by an interrupted run."""
+    import os
+    import shutil
+
+    shutil.copytree(
+        os.path.abspath(source),
+        destination,
+        copy_function=os.symlink,
+        ignore=shutil.ignore_patterns(
+            "?h.white_exp-*", "?h.averaged_projection_on_cortical_surface.mgh"
+        ),
+    )
+
+
+@contextmanager
+def private_subjects_dir(subjects_dir, freesurfer_id):
+    """Set $SUBJECTS_DIR to a temporary folder in which FreeSurfer can write without changing the CAPS folder.
+
+    Some FreeSurfer commands only find a file if it is in the folder of the subject. The names of these files
+    contain neither the tracer nor the reference region: in the CAPS folder, two pipelines working on the same session
+    would replace and remove the files of each other, and a file left by an interrupted run could be used by the next.
+
+    The files of the subject are linked, not copied. $SUBJECTS_DIR is restored at the end.
+
+    Args:
+        (string) subjects_dir : Folder which contains the FreeSurfer segmentation, in the CAPS folder
+        (string) freesurfer_id : FreeSurfer ID
+
+    Yields:
+        (string) Path to the temporary folder
+    """
+    import os
+    import tempfile
+
+    subjects_dir_backup = os.environ.get("SUBJECTS_DIR")
+    with tempfile.TemporaryDirectory() as private_dir:
+        _link_freesurfer_files(
+            os.path.join(subjects_dir, freesurfer_id),
+            os.path.join(private_dir, freesurfer_id),
+        )
+        os.environ["SUBJECTS_DIR"] = private_dir
+        try:
+            yield private_dir
+        finally:
+            if subjects_dir_backup is None:
+                del os.environ["SUBJECTS_DIR"]
+            else:
+                os.environ["SUBJECTS_DIR"] = subjects_dir_backup
+
+
 def perform_gtmseg(caps_dir, subject_id, session_id, is_longitudinal):
     """gtmseg is a freesurfer command used to perform a segmentation used in some partial volume correction methods.
 
@@ -67,57 +119,37 @@ def perform_gtmseg(caps_dir, subject_id, session_id, is_longitudinal):
 
     import clinica.pipelines.pet_surface.pet_surface_utils as utils
 
-    # Old subject_dir is saved for later
-    subjects_dir_backup = os.path.expandvars("$SUBJECTS_DIR")
-
     root_env, freesurfer_id = utils.get_new_subjects_dir(
         is_longitudinal, caps_dir, subject_id, session_id
     )
 
-    # Set the new subject dir for the function to work properly
-    os.environ["SUBJECTS_DIR"] = root_env
+    with utils.private_subjects_dir(root_env, freesurfer_id):
+        if not os.path.exists(
+            os.path.join(
+                os.path.expandvars("$SUBJECTS_DIR"), freesurfer_id, "mri", "gtmseg.mgz"
+            )
+        ):
+            # Creation of standalone node based on Command Line Interface.
+            # We simply put the command line we would run on a console
+            segmentation = pe.Node(
+                interface=CommandLine(
+                    "gtmseg --s " + freesurfer_id + " --no-seg-stats --xcerseg",
+                    terminal_output="stream",
+                ),
+                name="gtmseg",
+            )
+            segmentation.run()
 
-    if not os.path.exists(
-        os.path.join(
-            os.path.expandvars("$SUBJECTS_DIR"), freesurfer_id, "mri", "gtmseg.mgz"
-        )
-    ):
-        # Creation of standalone node based on Command Line Interface.
-        # We simply put the command line we would run on a console
-        segmentation = pe.Node(
-            interface=CommandLine(
-                "gtmseg --s " + freesurfer_id + " --no-seg-stats --xcerseg",
-                terminal_output="stream",
+        # We specify the out file to be in the current directory of execution (easy for us to look at it afterward in the
+        # working directory). We copy then the file.
+        out_file = os.path.abspath("./gtmseg.mgz")
+        shutil.copy(
+            os.path.join(
+                os.path.expandvars("$SUBJECTS_DIR"), freesurfer_id, "mri", "gtmseg.mgz"
             ),
-            name="gtmseg",
+            out_file,
         )
-        segmentation.run()
 
-    # We specify the out file to be in the current directory of execution (easy for us to look at it afterward in the
-    # working directory). We copy then the file.
-    out_file = os.path.abspath("./gtmseg.mgz")
-    shutil.copy(
-        os.path.join(
-            os.path.expandvars("$SUBJECTS_DIR"), freesurfer_id, "mri", "gtmseg.mgz"
-        ),
-        out_file,
-    )
-
-    # Remove bunch of files created during segmentation in caps dir and not needed
-    gtmsegcab = os.path.join(
-        os.path.expandvars("$SUBJECTS_DIR"), freesurfer_id, "mri", "gtmseg.ctab"
-    )
-    if os.path.exists(gtmsegcab):
-        os.remove(gtmsegcab)
-
-    gtmseglta = os.path.join(
-        os.path.expandvars("$SUBJECTS_DIR"), freesurfer_id, "mri", "gtmseg.lta"
-    )
-    if os.path.exists(gtmseglta):
-        os.remove(gtmseglta)
-
-    # Set back the SUBJECT_DIR environment variable of the user
-    os.environ["SUBJECTS_DIR"] = subjects_dir_backup
     return out_file
 
 
@@ -427,27 +459,35 @@ def mris_expand(in_surface):
         (list of strings) List of path to the generated surfaces
     """
     import os
+    import tempfile
 
     from clinica.pipelines.pet_surface.pet_surface_utils import (  # noqa
         _check_mri_expand_file_location_then_move,
+        _link_freesurfer_files,
         _running_mris_expand_with_subprocess,
         _setting_mris_expand_cmd,
     )
     from clinica.utils.stream import cprint
 
-    # RQ 1 : mris_expand write results where the script is executed
+    # RQ 1 : mris_expand write results where the script is executed or, depending on the version of FreeSurfer, next to the
+    # input surface. A folder with links to the input files is used in order not to write in the CAPS folder.
     # RQ 2 : -N is a hidden parameter (not documented) that allows the user to specify the number of surface generated between
     # source and final target surface. Here target is 65% of thickness, with 13 surfaces. Then we only keep the surfaces
     # we are interested in.
 
-    _running_mris_expand_with_subprocess(_setting_mris_expand_cmd(in_surface))
+    with tempfile.TemporaryDirectory() as private_dir:
+        surf_folder = os.path.join(private_dir, "surf")
+        _link_freesurfer_files(os.path.dirname(in_surface), surf_folder)
+        private_surface = os.path.join(surf_folder, os.path.basename(in_surface))
+
+        _running_mris_expand_with_subprocess(_setting_mris_expand_cmd(private_surface))
+
+        out_file = _check_mri_expand_file_location_then_move(
+            working_directory=os.getcwd(), input_file_location=private_surface
+        )
 
     # Remove useless surfaces (0%, 5%, 10%, 15%, 20%, 25% and 30% of thickness)
     cprint(msg="Removing unnecessary mris_expands outputs (000 to 007)", lvl="debug")
-
-    out_file = _check_mri_expand_file_location_then_move(
-        working_directory=os.getcwd(), input_file_location=in_surface
-    )
 
     for file in [out_file + str(x).zfill(3) for x in range(0, 7)]:
         os.remove(file)
@@ -483,57 +523,40 @@ def surf2surf(
 
     import clinica.pipelines.pet_surface.pet_surface_utils as utils
 
-    # set subjects_dir env. variable for mri_surf2surf to work properly
-    subjects_dir_backup = os.path.expandvars("$SUBJECTS_DIR")
-
     root_env, freesurfer_id = utils.get_new_subjects_dir(
         is_longitudinal, caps_dir, subject_id, session_id
     )
 
-    os.environ["SUBJECTS_DIR"] = root_env
-
-    # make a copy of surface file to surface directory in CAPS in order to allow processing
-    shutil.copy(
-        in_surface,
-        os.path.join(os.path.expandvars("$SUBJECTS_DIR"), freesurfer_id, "surf"),
-    )
-
-    # TODO write nicer way to grab hemi & filename (difficulty caused by the dots in filenames)
-    # extract hemisphere based on filename
-    hemi = os.path.basename(in_surface)[0:2]
-    surfname = os.path.basename(in_surface)[3:]
-
-    # Perform surf2surf algorithm
-    tval = os.path.abspath("./" + os.path.basename(in_surface) + "_gtmsegspace")
-    cmd = (
-        "mri_surf2surf --reg %s %s --sval-xyz %s --hemi %s --tval-xyz %s --tval %s --s %s "
-        % (reg_file, gtmsegfile, surfname, hemi, gtmsegfile, tval, freesurfer_id)
-    )
-
-    # If system is MacOS, this export command must be run just before the mri_vol2surf command to bypass MacOs security
-    if sys.platform == "darwin":
-        cmd = "export DYLD_LIBRARY_PATH=$FREESURFER_HOME/lib/gcc/lib && " + cmd
-    subprocess_mri_surf2surf = subprocess.run(
-        cmd,
-        shell=True,
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL,
-    )
-    if subprocess_mri_surf2surf.returncode != 0:
-        raise ValueError("mri_surf2surf failed, returned non-zero code")
-
-    # remove file in caps
-    os.remove(
-        os.path.join(
-            os.path.expandvars("$SUBJECTS_DIR"),
-            freesurfer_id,
-            "surf",
-            os.path.basename(in_surface),
+    with utils.private_subjects_dir(root_env, freesurfer_id):
+        # make a copy of surface file to surface directory in order to allow processing
+        shutil.copy(
+            in_surface,
+            os.path.join(os.path.expandvars("$SUBJECTS_DIR"), freesurfer_id, "surf"),
         )
-    )
 
-    # put back original subjects_dir env
-    os.environ["SUBJECTS_DIR"] = subjects_dir_backup
+        # TODO write nicer way to grab hemi & filename (difficulty caused by the dots in filenames)
+        # extract hemisphere based on filename
+        hemi = os.path.basename(in_surface)[0:2]
+        surfname = os.path.basename(in_surface)[3:]
+
+        # Perform surf2surf algorithm
+        tval = os.path.abspath("./" + os.path.basename(in_surface) + "_gtmsegspace")
+        cmd = (
+            "mri_surf2surf --reg %s %s --sval-xyz %s --hemi %s --tval-xyz %s --tval %s --s %s "
+            % (reg_file, gtmsegfile, surfname, hemi, gtmsegfile, tval, freesurfer_id)
+        )
+
+        # If system is MacOS, this export command must be run just before the mri_vol2surf command to bypass MacOs security
+        if sys.platform == "darwin":
+            cmd = "export DYLD_LIBRARY_PATH=$FREESURFER_HOME/lib/gcc/lib && " + cmd
+        subprocess_mri_surf2surf = subprocess.run(
+            cmd,
+            shell=True,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+        if subprocess_mri_surf2surf.returncode != 0:
+            raise ValueError("mri_surf2surf failed, returned non-zero code")
 
     return tval
 
@@ -562,82 +585,61 @@ def vol2surf(
 
     import clinica.pipelines.pet_surface.pet_surface_utils as utils
 
-    # set subjects_dir env. variable for mri_vol2surf to work properly
-    subjects_dir_backup = os.path.expandvars("$SUBJECTS_DIR")
-
     root_env, freesurfer_id = utils.get_new_subjects_dir(
         is_longitudinal, caps_dir, subject_id, session_id
     )
 
-    os.environ["SUBJECTS_DIR"] = root_env
+    with utils.private_subjects_dir(root_env, freesurfer_id):
+        # TODO write nicer way to grab hemi & filename (difficulty caused by the dots in filenames)
+        # extract hemisphere based on filename
+        hemi = os.path.basename(surface)[0:2]
+        surfname = os.path.basename(surface)[3:]
 
-    # TODO write nicer way to grab hemi & filename (difficulty caused by the dots in filenames)
-    # extract hemisphere based on filename
-    hemi = os.path.basename(surface)[0:2]
-    surfname = os.path.basename(surface)[3:]
-
-    # copy surface file in caps surf folder to allow processing
-    shutil.copy(
-        surface,
-        os.path.join(os.path.expandvars("$SUBJECTS_DIR"), freesurfer_id, "surf"),
-    )
-
-    if not os.path.exists(
-        os.path.join(
-            os.path.expandvars("$SUBJECTS_DIR"), freesurfer_id, "mri", "gtmseg.mgz"
-        )
-    ):
+        # copy surface file in surf folder to allow processing
         shutil.copy(
-            gtmsegfile,
+            surface,
+            os.path.join(os.path.expandvars("$SUBJECTS_DIR"), freesurfer_id, "surf"),
+        )
+
+        if not os.path.exists(
             os.path.join(
                 os.path.expandvars("$SUBJECTS_DIR"), freesurfer_id, "mri", "gtmseg.mgz"
-            ),
+            )
+        ):
+            shutil.copy(
+                gtmsegfile,
+                os.path.join(
+                    os.path.expandvars("$SUBJECTS_DIR"),
+                    freesurfer_id,
+                    "mri",
+                    "gtmseg.mgz",
+                ),
+            )
+
+        # execute vol2surf
+        output = os.path.abspath(
+            "./" + hemi + ".projection_" + os.path.basename(surface) + ".mgh"
         )
+        cmd = "mri_vol2surf"
+        cmd += " --mov " + volume
+        cmd += " --o " + output
+        cmd += " --surf " + surfname
+        cmd += " --hemi " + hemi
+        cmd += " --regheader " + freesurfer_id
+        cmd += " --ref gtmseg.mgz"
+        cmd += " --interp nearest"
 
-    # execute vol2surf
-    output = os.path.abspath(
-        "./" + hemi + ".projection_" + os.path.basename(surface) + ".mgh"
-    )
-    cmd = "mri_vol2surf"
-    cmd += " --mov " + volume
-    cmd += " --o " + output
-    cmd += " --surf " + surfname
-    cmd += " --hemi " + hemi
-    cmd += " --regheader " + freesurfer_id
-    cmd += " --ref gtmseg.mgz"
-    cmd += " --interp nearest"
-
-    # If system is MacOS, this export command must be run just before the mri_vol2surf command to bypass MacOs security
-    if sys.platform == "darwin":
-        cmd = "export DYLD_LIBRARY_PATH=$FREESURFER_HOME/lib/gcc/lib && " + cmd
-    subprocess_mri_vol2surf = subprocess.run(
-        cmd,
-        shell=True,
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL,
-    )
-    if subprocess_mri_vol2surf.returncode != 0:
-        raise ValueError("mri_vol2surf failed, returned non-zero code")
-
-    # remove file in caps
-    os.remove(
-        os.path.join(
-            os.path.expandvars("$SUBJECTS_DIR"),
-            freesurfer_id,
-            "surf",
-            os.path.basename(surface),
+        # If system is MacOS, this export command must be run just before the mri_vol2surf command to bypass MacOs security
+        if sys.platform == "darwin":
+            cmd = "export DYLD_LIBRARY_PATH=$FREESURFER_HOME/lib/gcc/lib && " + cmd
+        subprocess_mri_vol2surf = subprocess.run(
+            cmd,
+            shell=True,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
         )
-    )
-    # TODO careful here...
-    # Removing gtmseg.mgz may lead to problems as other vol2surf are using it
-    os.remove(
-        os.path.join(
-            os.path.expandvars("$SUBJECTS_DIR"), freesurfer_id, "mri", "gtmseg.mgz"
-        )
-    )
-
-    # put back original subjects_dir env
-    os.environ["SUBJECTS_DIR"] = subjects_dir_backup
+        if subprocess_mri_vol2surf.returncode != 0:
+            raise ValueError("mri_vol2surf failed, returned non-zero code")
 
     return output
 
@@ -691,7 +693,7 @@ def fsaverage_projection(
     projection, subject_id, caps_dir, session_id, fwhm, is_longitudinal
 ):
     """fsaverage_projection projects your data into an averaged subject called fsaverage, available in your $SUBJECTS_DIR
-    folder. fsaverage and the subject must be in the subject_dir, so a copy of fsaverage is performed if necessary
+    folder. fsaverage and the subject must be in the subject_dir, so a temporary folder with links to both is used
 
     Args:
         (string) projection : Path to the projected data onto native subject surface
@@ -711,61 +713,39 @@ def fsaverage_projection(
 
     import clinica.pipelines.pet_surface.pet_surface_utils as utils
 
-    subjects_dir_backup = os.path.expandvars("$SUBJECTS_DIR")
+    fsaverage = os.path.join(os.path.expandvars("$SUBJECTS_DIR"), "fsaverage")
 
     root_env, freesurfer_id = utils.get_new_subjects_dir(
         is_longitudinal, caps_dir, subject_id, session_id
     )
 
-    os.environ["SUBJECTS_DIR"] = root_env
+    with utils.private_subjects_dir(root_env, freesurfer_id) as private_dir:
+        # link fsaverage folder next to : subject_id + '_' + session_id
+        # for the mris_preproc command to properly find src and target
+        if not os.path.exists(fsaverage):
+            fsaverage = os.path.join(root_env, "fsaverage")
+        os.symlink(os.path.abspath(fsaverage), os.path.join(private_dir, "fsaverage"))
 
-    # copy fsaverage folder next to : subject_id + '_' + session_id
-    # for the mris_preproc command to properly find src and target
-    fsaverage_has_been_copied = False
-    if not os.path.exists(
-        os.path.join(os.path.expandvars("$SUBJECTS_DIR"), "fsaverage")
-    ):
-        shutil.copytree(
-            os.path.join(subjects_dir_backup, "fsaverage"),
-            os.path.join(os.path.expandvars("$SUBJECTS_DIR"), "fsaverage"),
+        # also copy the mgh file in the surf folder (needed by MRISPreproc)
+        shutil.copy(projection, os.path.join(private_dir, freesurfer_id, "surf"))
+
+        hemi = os.path.basename(projection)[0:2]
+        out_fsaverage = os.path.abspath(
+            "./fsaverage_fwhm-" + str(fwhm) + "_" + os.path.basename(projection)
         )
-        fsaverage_has_been_copied = True
 
-    # also copy the mgh file in the surf folder (needed by MRISPreproc
-    projection_in_surf_folder = os.path.join(
-        os.path.expandvars("$SUBJECTS_DIR"),
-        freesurfer_id,
-        "surf",
-        os.path.basename(projection),
-    )
+        # Use standalone node
+        fsproj = MRISPreproc()
+        fsproj.inputs.target = "fsaverage"
+        fsproj.inputs.subjects = [freesurfer_id]
+        fsproj.inputs.fwhm = fwhm
+        fsproj.inputs.hemi = hemi
+        fsproj.inputs.surf_measure = os.path.basename(projection)[3:]
+        fsproj.inputs.out_file = out_fsaverage
+        result = fsproj.run()
+        if result.runtime.returncode != 0:
+            raise ValueError("mris_preproc failed, returned non-zero code")
 
-    if not os.path.exists(projection_in_surf_folder):
-        shutil.copy(projection, projection_in_surf_folder)
-
-    hemi = os.path.basename(projection)[0:2]
-    out_fsaverage = os.path.abspath(
-        "./fsaverage_fwhm-" + str(fwhm) + "_" + os.path.basename(projection)
-    )
-
-    # Use standalone node
-    fsproj = MRISPreproc()
-    fsproj.inputs.target = "fsaverage"
-    fsproj.inputs.subjects = [freesurfer_id]
-    fsproj.inputs.fwhm = fwhm
-    fsproj.inputs.hemi = hemi
-    fsproj.inputs.surf_measure = os.path.basename(projection)[3:]
-    fsproj.inputs.out_file = out_fsaverage
-    fsproj.run()
-
-    # remove projection file from surf folder
-    os.remove(projection_in_surf_folder)
-
-    # remove fsaverage if it has been copied
-    if fsaverage_has_been_copied:
-        shutil.rmtree(os.path.join(os.path.expandvars("$SUBJECTS_DIR"), "fsaverage"))
-
-    # put back original subjects_dir env
-    os.environ["SUBJECTS_DIR"] = subjects_dir_backup
     return out_fsaverage
 
 
