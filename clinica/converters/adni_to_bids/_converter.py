@@ -249,16 +249,15 @@ def _get_bids_subjects_info(
 ) -> tuple[list[str], list[Path]]:
     from clinica.converters.study_models import StudyName, bids_id_factory
 
-    from .._utils import load_clinical_csv
+    from .._utils import get_subjects_list_from_file, load_clinical_csv
 
-    # Read optional list of participants.
-    if subjects:
-        subjects = [subject for subject in subjects.read_text().split("\n") if subject]
     # Load all participants from ADNIMERGE.
     adni_merge = load_clinical_csv(clinical_data_dir, "ADNIMERGE")
-    participants = adni_merge["PTID"].unique()
+    participants = set(adni_merge["PTID"])
     # Filter participants if requested.
-    participants = sorted(participants & subjects if subjects else participants)
+    if subjects:
+        participants &= set(get_subjects_list_from_file(subjects))
+    participants = sorted(participants)
     # Compute their corresponding BIDS IDs and paths.
     bids_ids = [
         bids_id_factory(StudyName.ADNI).from_original_study_id(p) for p in participants
