@@ -455,7 +455,8 @@ def _find_path_to_t1_sag(
             continue
         path_to_t1 = path_to_t1 / subdirectory_for_subject[0]
         exam_date = _listdir_nohidden(path_to_t1)
-        session_id = "M54" if subject_id in (342, 557) else "M00"
+        # Use the same session names as the clinical data to detect the duplicates.
+        session_id = "m54" if subject_id in ("342", "557") else "bl"
         # if for a subject in the same session we have both this image
         # and the "ADNI" compliant we are converting the second one
         # since the exam date is more precise.
