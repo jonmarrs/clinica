@@ -212,3 +212,32 @@ def test_build_sessions_df():
     assert_frame_equal(
         expected, _build_sessions_df(_build_merged_data()), check_like=True
     )
+
+
+def test_populate_bids_with_info_sessions(tmp_path):
+    from clinicaio import BIDSDataset
+
+    from clinica.converters.oasis2_to_bids._utils import (
+        intersect_data,
+        populate_bids_with_info,
+        split_clinical_data,
+    )
+    from clinica.converters.study_models import StudyName
+    from clinica.dataset.bids._clinicaio_migration_utils import (
+        _get_dataset_description,
+    )
+
+    bids_dataset = BIDSDataset(tmp_path, _get_dataset_description(StudyName.OASIS2))
+    merged_data = intersect_data(_build_imaging_data(), _build_clinical_data())
+
+    populate_bids_with_info(bids_dataset, *split_clinical_data(merged_data))
+
+    expected = {
+        ("sub-OAS20001", "ses-MR1"): (54, 30, 0.5, "Demented"),
+        ("sub-OAS20001", "ses-MR2"): (54, 32, 0.5, "Demented"),
+        ("sub-OAS20002", "ses-MR1"): (81, 2.0, 0, "Nondemented"),
+    }
+    for (subject, session), values in expected.items():
+        info = bids_dataset.subject_by_id(subject).session_by_id(session).info
+        assert "participant_id" not in info
+        assert (info["age"], info["mmse"], info["cdr"], info["group"]) == values

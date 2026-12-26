@@ -397,6 +397,6 @@ def populate_bids_with_info(
                     ),
                 )
 
-        subject.populate_sessions_info_from_df(sessions.reset_index(drop=False))
+        subject.populate_sessions_info_from_df(sessions.loc[participant].reset_index())
 
     bids_dataset.populate_subjects_info_from_df(participants.reset_index(drop=False))
