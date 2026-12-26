@@ -318,11 +318,12 @@ def _write_subject_dti_if_exists(
 
 def _find_subject_dti_data(data_directory: Path, subject: str) -> List[Path]:
     pattern = subject + r"(-\w*){2}-DTI(-(0[1-9]|[1-9][0-9])){1}.nii.gz$"
-    return [
+    # The volumes have to follow the order of the b-values and b-vectors
+    return sorted(
         path
         for path in data_directory.rglob(pattern="IXI*.nii.gz")
         if re.search(pattern, str(path))
-    ]
+    )
 
 
 def _merge_dti(dti_images: List[Path]) -> nib.Nifti1Image:

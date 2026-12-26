@@ -595,6 +595,18 @@ def test_find_subject_dti_data(tmp_path):
     assert len(list_dti) == 1 and list_dti[0] == tmp_image
 
 
+def test_find_subject_dti_data_follows_volume_numbers(tmp_path):
+    from clinica.converters.ixi_to_bids._utils import _find_subject_dti_data
+
+    names = [f"IXI001-Guys-1234-DTI-{i:02d}.nii.gz" for i in range(1, 17)]
+    for name in reversed(names):
+        (tmp_path / name).touch()
+
+    dti_files = _find_subject_dti_data(data_directory=tmp_path, subject="IXI001")
+
+    assert [f.name for f in dti_files] == names
+
+
 def test_identify_expected_modalities(tmp_path):
     from clinica.converters.ixi_to_bids._utils import _identify_expected_modalities
 
