@@ -15,6 +15,46 @@ import typing as ty
 from pathlib import Path
 
 
+def keep_sessions_in_tsv(
+    tsv: Path, subjects: ty.List[str], sessions: ty.List[str], output_dir: Path
+) -> Path:
+    """Write a copy of the TSV file with only the rows of the given sessions.
+
+    Parameters
+    ----------
+    tsv : Path
+        Path to the TSV file containing the subjects, sessions, and covariates.
+
+    subjects : list of str
+        The subjects to keep.
+
+    sessions : list of str
+        The sessions to keep. Must have the same length as `subjects`.
+
+    output_dir : Path
+        The folder in which the new TSV file should be written.
+
+    Returns
+    -------
+    Path :
+        The path to the new TSV file.
+    """
+    import pandas as pd
+
+    # Read everything as text in order to copy the values without changing them
+    df = pd.read_csv(tsv, sep="\t", dtype=str, keep_default_na=False)
+    to_keep = set(zip(subjects, sessions))
+    mask = [
+        (subject.strip(" "), session.strip(" ")) in to_keep
+        for subject, session in zip(df["participant_id"], df["session_id"])
+    ]
+    output_dir.mkdir(parents=True, exist_ok=True)
+    output_file = output_dir / "participants.tsv"
+    df[mask].to_csv(output_file, sep="\t", index=False)
+
+    return output_file
+
+
 def get_group_1_and_2(tsv: str, contrast: str) -> tuple:
     """Based on the TSV file given in parameter, compute indexes of each group
 

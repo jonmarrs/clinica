@@ -686,3 +686,25 @@ def test_copy_and_rename_spm_output_files(tmp_path):
             "group-group_B-lt-A_measure-measure_contrast.nii",
         )
     }
+
+
+def test_keep_sessions_in_tsv(tmp_path, tsv_header, tsv_data_two_classes):
+    from clinica.pipelines.statistics_volume.statistics_volume_utils import (
+        keep_sessions_in_tsv,
+    )
+
+    (tmp_path / "input.tsv").write_text(tsv_data_two_classes)
+
+    output = keep_sessions_in_tsv(
+        tmp_path / "input.tsv",
+        ["sub-01", "sub-03"],
+        ["ses-M000", "ses-M006"],
+        tmp_path / "output",
+    )
+
+    # The values are the same as in the input file
+    assert output.read_text() == (
+        f"{tsv_header}\n"
+        "sub-01\tses-M000\tA\t78,0\tFemale\n"
+        "sub-03\tses-M006\tB\t80,0\tFemale\n"
+    )

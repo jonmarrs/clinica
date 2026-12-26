@@ -92,6 +92,9 @@ class StatisticsVolume(GroupPipeline):
         import nipype.interfaces.utility as nutil
         import nipype.pipeline.engine as npe
 
+        from clinica.pipelines.statistics_volume.statistics_volume_utils import (
+            keep_sessions_in_tsv,
+        )
         from clinica.utils.exceptions import ClinicaException
         from clinica.utils.input_files import (
             pet_volume_normalized_suvr_pet,
@@ -147,9 +150,20 @@ class StatisticsVolume(GroupPipeline):
                 f"Input data {self.parameters['orig_input_data_volume']} unknown."
             )
 
-        input_files, self.subjects, self.sessions = clinica_file_filter(
+        input_files, subjects, sessions = clinica_file_filter(
             self.subjects, self.sessions, self.caps_directory, information_dict
         )
+        if not input_files:
+            raise ClinicaException(
+                f"No image was found for the {information_dict['description']}."
+            )
+        if len(subjects) < len(self.subjects):
+            # The groups and the covariates are read from the rows of the TSV file,
+            # which must therefore match the list of images.
+            self._tsv_file = keep_sessions_in_tsv(
+                self.tsv_file, subjects, sessions, self.base_dir / self.name
+            )
+        self.subjects, self.sessions = subjects, sessions
 
         read_parameters_node = npe.Node(
             name="LoadingCLIArguments",

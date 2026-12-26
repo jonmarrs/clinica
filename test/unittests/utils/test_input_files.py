@@ -166,3 +166,36 @@ def test_pet_linear_nii(input_parameters, expected_description, expected_pattern
     assert query["description"] == expected_description
     assert query["needed_pipeline"] == "pet-linear"
     assert str(query["pattern"]) == expected_pattern
+
+
+@pytest.mark.parametrize("entities", ["", "_rec-coregiso", "_rec-coregiso6", "_run-01"])
+@pytest.mark.parametrize(
+    "use_pvc_data,fwhm,space",
+    [
+        (False, 8, "space-Ixi549Space_suvr-pons_mask-brain_fwhm-8mm"),
+        (True, 0, "space-Ixi549Space_pvc-rbv_suvr-pons_mask-brain"),
+    ],
+)
+def test_pet_volume_normalized_suvr_pet(entities, use_pvc_data, fwhm, space):
+    from clinica.utils.input_files import pet_volume_normalized_suvr_pet
+
+    pattern = pet_volume_normalized_suvr_pet(
+        acq_label="18FFDG",
+        group_label="Test",
+        suvr_reference_region="pons",
+        use_brainmasked_image=True,
+        use_pvc_data=use_pvc_data,
+        fwhm=fwhm,
+    )["pattern"]
+    folder = Path("pet/preprocessing/group-Test")
+
+    assert (
+        folder / f"sub-01_ses-M000_trc-18FFDG{entities}_pet_{space}_pet.nii.gz"
+    ).match(str(pattern))
+    # Images of another tracer or with other processing steps must not be found
+    assert not (
+        folder / f"sub-01_ses-M000_trc-18FAV45{entities}_pet_{space}_pet.nii.gz"
+    ).match(str(pattern))
+    assert not (
+        folder / f"sub-01_ses-M000_trc-18FFDG{entities}_pet_{space}_fwhm-4mm_pet.nii.gz"
+    ).match(str(pattern))
