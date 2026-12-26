@@ -242,11 +242,12 @@ def dataset_to_bids(
             ["diagnosis", "site", "education", "race"]
         ]
     )
-    # Prepare sessions manifest.
+    # Prepare sessions manifest. The scans of a session can have different dates.
     sessions = (
         scans[["participant_id", "session_id", "acq_date", "age"]]
         .rename(columns={"acq_date": "date"})
-        .drop_duplicates()
+        .sort_values(by="date")
+        .drop_duplicates(subset=["participant_id", "session_id"])
         .set_index(["participant_id", "session_id"], verify_integrity=True)
         .sort_index()
     ).join(clinical_data[["cdr", "mmse"]])
@@ -266,11 +267,8 @@ def _convert_dicom(sourcedata_dir: Path, bids_filename: Path) -> None:
     output_fmt = str(bids_filename.name).replace(".nii.gz", "")
     output_dir = bids_filename.parent
 
-    # Ensure output directory is empty.
-    fs = LocalFileSystem()
-    if fs.exists(output_dir):
-        fs.rm(str(output_dir), recursive=True)
-    fs.makedirs(str(output_dir))
+    # The other scans of the session can be in the same directory.
+    LocalFileSystem().makedirs(str(output_dir), exist_ok=True)
 
     # Run conversion with dcm2niix with anonymization and maximum compression.
     run_dcm2niix(
