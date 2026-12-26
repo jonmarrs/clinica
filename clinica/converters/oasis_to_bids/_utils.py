@@ -195,10 +195,10 @@ def get_subjects_list(
     return _filter_oasis_subjects(source_dir, _get_subjects_list_from_data(source_dir))
 
 
-def _convert_cdr_to_diagnosis(cdr: Union[int, str]) -> str:
+def _convert_cdr_to_diagnosis(cdr: Union[float, str]) -> str:
     if cdr == 0:
         return "CN"
-    elif isinstance(cdr, int) and cdr > 0:
+    elif isinstance(cdr, (int, float)) and cdr > 0:
         return "AD"
     else:
         return "n/a"

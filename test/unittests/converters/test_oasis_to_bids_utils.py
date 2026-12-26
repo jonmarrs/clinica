@@ -419,8 +419,13 @@ def test_mapping_diagnosis(input, expected) -> None:
     "cdr,diagnosis",
     [
         (0, "CN"),
+        (0.0, "CN"),
+        (0.5, "AD"),
+        (1.0, "AD"),
+        (2.0, "AD"),
         (12, "AD"),
         (-2, "n/a"),
+        (np.nan, "n/a"),
         ("n/a", "n/a"),
         ("foo", "n/a"),
     ],
