@@ -22,6 +22,37 @@ def test_read_imaging_data(tmp_path):
 
 
 @pytest.mark.parametrize(
+    "files,expected",
+    [
+        (["T2_FLAIR/unusable/T2_FLAIR_orig_defaced.nii.gz"], []),
+        (
+            [
+                "T2_FLAIR/T2_FLAIR_orig_defaced.nii.gz",
+                "T2_FLAIR/unusable/T2_FLAIR_orig_defaced.nii.gz",
+            ],
+            ["T2_FLAIR/T2_FLAIR_orig_defaced.nii.gz"],
+        ),
+    ],
+)
+def test_read_imaging_data_ignore_unusable_images(tmp_path, files, expected):
+    import zipfile
+
+    from clinica.converters.ukb_to_bids._utils import read_imaging_data
+
+    with zipfile.ZipFile(tmp_path / "1000001_20252_2_0.zip", "w") as f:
+        f.writestr("T1/T1.nii.gz", "")
+    with zipfile.ZipFile(tmp_path / "1000001_20253_2_0.zip", "w") as f:
+        for file in files:
+            f.writestr(file, "")
+
+    imaging_data = read_imaging_data(tmp_path)
+
+    assert sorted(imaging_data["source_filename"]) == [
+        Path(file) for file in ["T1/T1.nii.gz"] + expected
+    ]
+
+
+@pytest.mark.parametrize(
     "sidecars, expected", [([], {".nii.gz"}), (["truc.json"], {".nii.gz", ".json"})]
 )
 def test_get_extensions_from_sidecars_success(sidecars, expected):

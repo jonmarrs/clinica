@@ -77,10 +77,15 @@ def _filter_dicoms(df: pd.DataFrame) -> pd.DataFrame:
         manufacturer=lambda x: x.source_path.apply(lambda y: _handle_manufacturer(y)),
     )
     df = df.set_index(["source_path"], verify_integrity=True)
-    df = df[df["source"].str.contains("secondary", case=False) != True]  # noqa
+    df = df[~df["source"].apply(_is_in_secondary_folder).astype("bool")]
     for file_mod in to_filter:
         df = df[~df["series_desc"].str.contains(file_mod, case=False)]
     return df
+
+
+def _is_in_secondary_folder(source: Path) -> bool:
+    """Whether the folder of the DICOM files, or the folder of the series, is a 'secondary' one."""
+    return any("secondary" in part.lower() for part in source.parts[-2:])
 
 
 def _handle_series_description(x: str) -> str:

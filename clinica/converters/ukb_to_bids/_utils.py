@@ -83,8 +83,9 @@ def read_imaging_data(imaging_data_directory: Path) -> pd.DataFrame:
     dataframe_nifti = pd.DataFrame.from_records(
         source_path_series_nifti, columns=["source_zipfile", "source_filename"]
     )
+    # UK Biobank puts the images which failed the quality control in "unusable" folders
     dataframe_nifti = dataframe_nifti[
-        dataframe_nifti["source_filename"].str.contains("unusable") != True  # noqa
+        ~dataframe_nifti["source_filename"].astype("str").str.contains("unusable")
     ]
     dataframe_dicom = pd.DataFrame.from_records(
         source_path_series_dicom, columns=["source_zipfile", "source_filename"]

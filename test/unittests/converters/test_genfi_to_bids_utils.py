@@ -804,3 +804,36 @@ def test_merge_clinical_data_list_into_df_in_sessions():
     )
 
     assert_frame_equal(out, FULL_SPECS_DF)
+
+
+def test_filter_dicoms_ignore_secondary_folders(tmp_path, mocker):
+    from clinica.converters.genfi_to_bids._utils import _filter_dicoms
+
+    session = tmp_path / "secondary_analysis" / "C9ORF001-11"
+    files = [
+        session / "2-T1" / "DICOM" / "1.dcm",
+        session / "2-T1" / "secondary" / "1.dcm",
+        session / "5-T1" / "Secondary" / "1.dcm",
+    ]
+    mocker.patch(
+        "clinica.converters.genfi_to_bids._utils.pdcm.dcmread",
+        return_value=mocker.Mock(
+            SeriesDescription="T1",
+            EchoTime=3,
+            RepetitionTime=2000,
+            StudyDate="20130101",
+            Manufacturer="Philips",
+        ),
+    )
+
+    filtered = _filter_dicoms(
+        pd.DataFrame({"source_path": files, "source": [f.parent for f in files]})
+    )
+
+    assert filtered.index.to_list() == [files[0]]
+
+
+def test_read_imaging_data_without_dicoms(tmp_path):
+    from clinica.converters.genfi_to_bids._utils import _read_imaging_data
+
+    assert _read_imaging_data(tmp_path).empty
