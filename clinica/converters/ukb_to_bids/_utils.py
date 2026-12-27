@@ -360,6 +360,11 @@ def _write_images(scans: pd.DataFrame, to: Path, source: Path, fs: LocalFileSyst
             _convert_dicom_to_nifti(
                 zipfiles=source / metadata["source_zipfile"],
                 bids_path=to / bids_full_path,
+                task_name=(
+                    "rest"
+                    if metadata["modality_num"] == "20225"
+                    else "facesshapesemotion"
+                ),
                 fs=fs,
             )
             if metadata["modality_num"] == "20217":
@@ -425,7 +430,7 @@ def _copy_file_to_bids(zipfile: Path, filenames: List[Path], bids_path: Path) ->
 
 
 def _convert_dicom_to_nifti(
-    zipfiles: Path, bids_path: Path, fs: LocalFileSystem
+    zipfiles: Path, bids_path: Path, task_name: str, fs: LocalFileSystem
 ) -> None:
     """Install the requested files in the BIDS  dataset.
     First, the dicom is extracted in a temporary directory
@@ -460,7 +465,7 @@ def _convert_dicom_to_nifti(
     # Add the taskname to the json
     with open(str(bids_path) + ".json", "r+") as f:
         json_file = json.load(f)
-        json_file["TaskName"] = "facesshapesemotion"
+        json_file["TaskName"] = task_name
         f.seek(0)
         json.dump(json_file, f, indent=4)
 
