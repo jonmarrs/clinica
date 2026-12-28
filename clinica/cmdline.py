@@ -59,7 +59,9 @@ def setup_nipype_logging():
                 "log_directory": os.getenv("CLINICA_LOGGING_DIR", os.getcwd()),
                 "log_to_file": True,
             },
-            "execution": {"check_version": False},
+            # The debug mode stops the workflow as soon as one image fails.
+            # Process the other images first, the error is raised at the end.
+            "execution": {"check_version": False, "stop_on_first_crash": False},
         },
     )
     nipype.logging.update_logging(nipype.config)
