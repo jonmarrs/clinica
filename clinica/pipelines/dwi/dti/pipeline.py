@@ -33,7 +33,7 @@ class DwiDti(Pipeline):
         list of str :
             A list of (string) input fields name.
         """
-        return ["preproc_dwi", "preproc_bvec", "preproc_bval", "b0_mask"]
+        return ["preproc_dwi", "grad_fsl", "b0_mask"]
 
     def get_output_fields(self) -> List[str]:
         """Specify the list of possible outputs of this pipelines.
@@ -105,8 +105,7 @@ class DwiDti(Pipeline):
             ),
             iterables=[
                 ("preproc_dwi", list_caps_files[0]),
-                ("preproc_bvec", list_caps_files[1]),
-                ("preproc_bval", list_caps_files[2]),
+                ("grad_fsl", list(zip(list_caps_files[1], list_caps_files[2]))),
                 ("b0_mask", list_caps_files[3]),
             ],
             synchronize=True,
@@ -116,8 +115,7 @@ class DwiDti(Pipeline):
             [
                 (read_input_node, self.input_node, [("b0_mask", "b0_mask")]),
                 (read_input_node, self.input_node, [("preproc_dwi", "preproc_dwi")]),
-                (read_input_node, self.input_node, [("preproc_bval", "preproc_bval")]),
-                (read_input_node, self.input_node, [("preproc_bvec", "preproc_bvec")]),
+                (read_input_node, self.input_node, [("grad_fsl", "grad_fsl")]),
             ]
         )
 
@@ -242,12 +240,10 @@ class DwiDti(Pipeline):
     def _build_core_nodes(self):
         """Build and connect the core nodes of the pipeline."""
         import nipype.interfaces.fsl as fsl
-        import nipype.interfaces.mrtrix as mrtrix
         import nipype.interfaces.utility as nutil
         import nipype.pipeline.engine as npe
         from nipype.interfaces.ants import ApplyTransforms, RegistrationSynQuick
-        from nipype.interfaces.mrtrix.preprocess import DWI2Tensor
-        from nipype.interfaces.mrtrix3 import TensorMetrics
+        from nipype.interfaces.mrtrix3 import FitTensor, TensorMetrics
 
         from clinica.utils.check_dependency import get_fsl_home
 
@@ -275,11 +271,7 @@ class DwiDti(Pipeline):
             name="0-CAPS_Filenames",
         )
 
-        convert_gradients = npe.Node(
-            interface=mrtrix.FSL2MRTrix(), name="0-Convert_FSL_Gradient"
-        )
-
-        dwi_to_dti = npe.Node(interface=DWI2Tensor(), name="1-Compute_DTI")
+        dwi_to_dti = npe.Node(interface=FitTensor(), name="1-Compute_DTI")
 
         dti_to_metrics = npe.Node(interface=TensorMetrics(), name="2-DTI-based_Metrics")
 
@@ -379,20 +371,19 @@ class DwiDti(Pipeline):
                     print_begin_message,
                     [("preproc_dwi", "in_bids_or_caps_file")],
                 ),
-                # Convert FSL gradient files (bval/bvec) to MRtrix format
-                (
-                    self.input_node,
-                    convert_gradients,
-                    [("preproc_bval", "bval_file"), ("preproc_bvec", "bvec_file")],
-                ),
                 # Computation of the DTI model
+                # The b-vectors are given in FSL format such that MRtrix converts
+                # them from the image axes to the scanner coordinates.
                 (
                     self.input_node,
                     dwi_to_dti,
-                    [("b0_mask", "mask"), ("preproc_dwi", "in_file")],
+                    [
+                        ("b0_mask", "in_mask"),
+                        ("preproc_dwi", "in_file"),
+                        ("grad_fsl", "grad_fsl"),
+                    ],
                 ),
-                (convert_gradients, dwi_to_dti, [("encoding_file", "encoding_file")]),
-                (get_caps_filenames, dwi_to_dti, [("out_dti", "out_filename")]),
+                (get_caps_filenames, dwi_to_dti, [("out_dti", "out_file")]),
                 # Computation of the different metrics from the DTI
                 (get_caps_filenames, dti_to_metrics, [("out_fa", "out_fa")]),
                 (get_caps_filenames, dti_to_metrics, [("out_md", "out_adc")]),
@@ -400,7 +391,7 @@ class DwiDti(Pipeline):
                 (get_caps_filenames, dti_to_metrics, [("out_rd", "out_rd")]),
                 (get_caps_filenames, dti_to_metrics, [("out_evec", "out_evec")]),
                 (self.input_node, dti_to_metrics, [("b0_mask", "in_mask")]),
-                (dwi_to_dti, dti_to_metrics, [("tensor", "in_file")]),
+                (dwi_to_dti, dti_to_metrics, [("out_file", "in_file")]),
                 # Registration of FA-map onto the atlas:
                 (dti_to_metrics, register_fa, [("out_fa", "moving_image")]),
                 # Apply deformation field on MD, AD & RD:
@@ -512,7 +503,7 @@ class DwiDti(Pipeline):
                 (get_caps_filenames, thres_rd, [("out_rd", "out_file")]),
                 (dti_to_metrics, thres_rd, [("out_rd", "in_file")]),
                 # Outputnode
-                (dwi_to_dti, self.output_node, [("tensor", "dti")]),
+                (dwi_to_dti, self.output_node, [("out_file", "dti")]),
                 (thres_fa, self.output_node, [("out_file", "fa")]),
                 (thres_md, self.output_node, [("out_file", "md")]),
                 (thres_ad, self.output_node, [("out_file", "ad")]),
