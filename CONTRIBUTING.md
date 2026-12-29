@@ -180,7 +180,7 @@ Using this scheme enables Clinica to display a simple history on `dev` and `main
 
 For Python files, we use the [numpydoc](https://numpydoc.readthedocs.io/en/latest/format.html) style for docstrings.
 
-The [PEP 8](https://www.python.org/dev/peps/pep-0008/) convention is used but some rules are ignored (they are listed in the [`.pep8speaks.yml` configuration file](https://github.com/aramis-lab/clinica/blob/dev/.pep8speaks.yml).
+Clinica’s Python linting and formatting rules are configured in [pyproject.toml](pyproject.toml) and applied by the Ruff hooks in [.pre-commit-config.yaml](.pre-commit-config.yaml).
 
 For Markdown files, currently we don't have a consistent style (but try to keep line length under 80 characters).
 
