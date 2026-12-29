@@ -262,10 +262,11 @@ def _compute_missing_processing_single_row(
         columns=["participant_id", "session_id"],
     )
     row = _compute_missing_processing_t1_volume(row, groups, subject)
-    for pipeline in ("t1-linear", "flair_linear"):
-        row.loc[0, pipeline] = (
-            "1" if (subject.session_path / pipeline).exists() else "0"
-        )
+    for column, folder in (
+        ("t1-linear", "t1_linear"),
+        ("flair_linear", "flair_linear"),
+    ):
+        row.loc[0, column] = "1" if (subject.session_path / folder).exists() else "0"
     row.loc[0, "t1-freesurfer"] = (
         "1"
         if (subject.session_path / "t1" / "freesurfer_cross_sectional").exists()
@@ -364,14 +365,14 @@ def _compute_missing_processing_pet_volume(
                 for f in (session_path / "pet" / "preprocessing" / group).glob(
                     f"*{tracer}*"
                 )
-                if "pvc" in f
+                if "pvc" in f.name
             ]
             pet_paths_no_pvc = [
                 f
                 for f in (session_path / "pet" / "preprocessing" / group).glob(
                     f"*{tracer}*"
                 )
-                if "pvc" not in f
+                if "pvc" not in f.name
             ]
             df.loc[0, f"pet-volume_{tracer}_{group}_pvc-True"] = (
                 "1" if len(pet_paths_pvc) > 0 else "0"
