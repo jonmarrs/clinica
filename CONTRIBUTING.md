@@ -157,19 +157,15 @@ We will rather rebase it, so that our git history in Clinica can keep a linear h
 
 2. Solve the conflicts, following git instructions.
 
-3. Once it is done, you can force push (because you have rewritten history):
+3. Once the rebase is complete, use a normal push to your fork if the update is fast-forward:
 
     ```{.sourceCode .bash}
-    git push --force
+    git push origin newfeature
     ```
 
-    or
+    If it is not fast-forward, publish a new feature branch or coordinate with the maintainers before changing the existing Pull Request branch. If explicitly authorized to rewrite your own unshared feature branch, use a lease tied to the exact remote commit you reviewed before rebasing. Stop if that expected commit is unknown or the lease is rejected. Never rewrite shared branches or use an unconditional force push.
 
-    ```{.sourceCode .bash}
-    git push --force origin newfeature
-    ```
-
-Now your Pull Request does not have conflicts anymore!
+After updating your Pull Request branch or opening a replacement Pull Request, verify that GitHub reports no conflicts.
 
 ### Integrating a PR into the main code
 
