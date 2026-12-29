@@ -192,6 +192,56 @@ def test_rotate_b_vectors_with_identity(tmp_path):
     )
 
 
+def test_rotate_b_vectors_with_flirt_matrix(tmp_path):
+    """Test that b-vectors are rotated like the DWI image.
+
+    The matrix of FLIRT goes from the input image (DWI) to the reference image (T1w).
+    """
+    from clinica.pipelines.dwi.preprocessing.t1.utils import rotate_b_vectors
+
+    cos, sin = np.cos(np.pi / 6), np.sin(np.pi / 6)
+    matrix = np.array(
+        [[cos, -sin, 0, 10], [sin, cos, 0, -20], [0, 0, 1, 5], [0, 0, 0, 1]]
+    )
+    np.savetxt(tmp_path / "flirt.mat", matrix)
+    np.savetxt(tmp_path / "vectors.bvec", np.eye(3))
+
+    rotated_b_vectors_file = rotate_b_vectors(
+        tmp_path / "vectors.bvec",
+        [str(tmp_path / "flirt.mat")] * 3,
+        output_dir=tmp_path,
+    )
+
+    assert_array_almost_equal(
+        np.loadtxt(rotated_b_vectors_file),
+        [[cos, -sin, 0], [sin, cos, 0], [0, 0, 1]],
+    )
+
+
+def test_perform_ants_registration_order_of_transforms(tmp_path):
+    """Test that the FLIRT matrix is applied before the transformations of ANTs.
+
+    antsApplyTransforms applies the last transformation of the list first.
+    """
+    from clinica.pipelines.dwi.preprocessing.t1.workflows import (
+        perform_ants_registration,
+    )
+
+    workflow = perform_ants_registration(base_dir=str(tmp_path))
+    merge_transforms = workflow.get_node("merge_transforms")
+    connections = {
+        destination: (node.name, source)
+        for node, _, data in workflow._graph.in_edges(merge_transforms, data=True)
+        for source, destination in data["connect"]
+    }
+
+    assert connections == {
+        "in1": ("antsRegistrationSyNQuick", "forward_warp_field"),
+        "in2": ("antsRegistrationSyNQuick", "out_matrix"),
+        "in3": ("change_transform_type", "updated_affine_file"),
+    }
+
+
 def test_rotate_b_vectors_wrong_content_in_vector_file(tmp_path):
     """Test that a ValueError is raised when vector file isn't valid."""
     from clinica.pipelines.dwi.preprocessing.t1.utils import rotate_b_vectors

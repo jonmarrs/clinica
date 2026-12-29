@@ -322,9 +322,11 @@ def perform_ants_registration(
             change_transform_type,
             [("itk_transform", "input_affine_file")],
         ),
-        (change_transform_type, merge_transforms, [("updated_affine_file", "in1")]),
+        # antsApplyTransforms applies the last transformation of the list first:
+        # the DWI is first aligned with the T1w (FLIRT), then unwarped (ANTs).
+        (ants_registration, merge_transforms, [("forward_warp_field", "in1")]),
         (ants_registration, merge_transforms, [("out_matrix", "in2")]),
-        (ants_registration, merge_transforms, [("forward_warp_field", "in3")]),
+        (change_transform_type, merge_transforms, [("updated_affine_file", "in3")]),
         (merge_transforms, outputnode, [("out", "merged_transforms")]),
         (
             co_register_reference_b0_to_t1,

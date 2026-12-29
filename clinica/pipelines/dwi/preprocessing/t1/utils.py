@@ -160,9 +160,9 @@ def rotate_b_vectors(
 
     Notes
     -----
-    The input affine matrix transforms points in the destination image to their corresponding
-    coordinates in the original image. Therefore, this matrix should be inverted first, as
-    we want to know the target position of :math:`\\vec{r}`.
+    The matrices computed by FSL FLIRT transform the coordinates in the input image (here the
+    DWI) to the coordinates in the reference image (here the T1w). Therefore, they should be
+    applied to the B-vectors directly, without inverting them.
     """
     from pathlib import Path
 
@@ -189,8 +189,8 @@ def rotate_b_vectors(
         if np.all(b_vector == 0.0):
             rotated_b_vectors.append(b_vector)
         else:
-            inv_rot = np.linalg.inv(np.loadtxt(matrix_filename))[:3, :3]
-            new_b_vector = inv_rot.dot(b_vector)
+            rotation = np.loadtxt(matrix_filename)[:3, :3]
+            new_b_vector = rotation.dot(b_vector)
             rotated_b_vectors.append((new_b_vector / np.linalg.norm(new_b_vector)))
 
     np.savetxt(rotated_b_vectors_filename, np.array(rotated_b_vectors).T, fmt="%0.15f")
