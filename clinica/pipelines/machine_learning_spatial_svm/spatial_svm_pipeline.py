@@ -209,8 +209,8 @@ class SpatialSVM(GroupPipeline):
         if self.parameters["orig_input_data_ml"] == "t1-volume":
             datasink.inputs.regexp_substitutions = [
                 (
-                    r"(.*)/regularized_image/.*/(.*(sub-(.*)_ses-(.*))_T1w(.*)_probability(.*))$",
-                    rf"\1/subjects/sub-\4/ses-\5/machine_learning/input_spatial_svm/{self.group_id}"
+                    r"(.*)/regularized_image/.*/(.*((sub-[a-zA-Z0-9]+)_(ses-[a-zA-Z0-9]+).*)_T1w(.*)_probability(.*))$",
+                    rf"\1/subjects/\4/\5/machine_learning/input_spatial_svm/{self.group_id}"
                     + r"/\3_T1w\6_spatialregularization\7",
                 ),
                 (

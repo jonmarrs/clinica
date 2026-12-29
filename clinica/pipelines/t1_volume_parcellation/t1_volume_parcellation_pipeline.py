@@ -127,8 +127,8 @@ class T1VolumeParcellation(GroupPipeline):
         datasink.inputs.parameterization = True
         datasink.inputs.regexp_substitutions = [
             (
-                r"(.*)(atlas_statistics)/.*/(sub-(.*)_ses-(.*)_T1.*)$",
-                rf"\1/subjects/sub-\4/ses-\5/t1/spm/dartel/{self.group_id}" + r"/\2/\3",
+                r"(.*)(atlas_statistics)/.*/((sub-[a-zA-Z0-9]+)_(ses-[a-zA-Z0-9]+)_.*)$",
+                rf"\1/subjects/\4/\5/t1/spm/dartel/{self.group_id}" + r"/\2/\3",
             )
         ]
         self.connect(
