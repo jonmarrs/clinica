@@ -264,20 +264,8 @@ class CAPSRegionBasedInput(CAPSInput):
 
         if self._input_params["image_type"] == "T1w":
             self._images = [
-                path.join(
-                    self._input_params["caps_directory"],
-                    "subjects",
-                    self._subjects[i],
-                    self._sessions[i],
-                    "t1",
-                    "spm",
-                    "dartel",
-                    f"group-{self._input_params['group_label']}",
-                    "atlas_statistics",
-                    f"{self._subjects[i]}_{self._sessions[i]}_T1w"
-                    f"_space-{self._input_params['atlas']}_map-graymatter_statistics.tsv",
-                )
-                for i in range(len(self._subjects))
+                self._get_t1w_statistics(subject, session)
+                for subject, session in zip(self._subjects, self._sessions)
             ]
 
         elif self._input_params["image_type"] == "PET":
@@ -312,6 +300,37 @@ class CAPSRegionBasedInput(CAPSInput):
                 raise Exception("File %s doesn't exists." % image)
 
         return self._images
+
+    def _get_t1w_statistics(self, subject: str, session: str) -> str:
+        """Return the path to the regional gray matter measures of an image.
+
+        The t1-volume pipeline keeps the entities of the gray matter map in the
+        name of the TSV file. The shorter name of the CAPS specifications is
+        used if this file does not exist.
+        """
+        folder = path.join(
+            self._input_params["caps_directory"],
+            "subjects",
+            subject,
+            session,
+            "t1",
+            "spm",
+            "dartel",
+            f"group-{self._input_params['group_label']}",
+            "atlas_statistics",
+        )
+        gray_matter_map = f"_segm-graymatter_space-Ixi549Space_modulated-{self._input_params['modulated']}_probability"
+        long_name, short_name = (
+            path.join(
+                folder,
+                f"{subject}_{session}_T1w{entities}"
+                f"_space-{self._input_params['atlas']}_map-graymatter_statistics.tsv",
+            )
+            for entities in (gray_matter_map, "")
+        )
+        if not path.exists(long_name) and path.exists(short_name):
+            return short_name
+        return long_name
 
     def get_x(self):
         """
@@ -349,6 +368,8 @@ class CAPSRegionBasedInput(CAPSInput):
         parameters_dict.setdefault("atlas", None)
         # t1-volume / pet-volume ?
         parameters_dict.setdefault("mask_zeros", True)
+        # t1-volume
+        parameters_dict.setdefault("modulated", "on")
         # pet-volume
         parameters_dict.setdefault("acq_label", None)
         parameters_dict.setdefault("suvr_reference_region", None)
