@@ -45,7 +45,8 @@ def cluster_correction(
     """Performs cluster correction.
 
     First t_map is thresholded with t_thresh (like in peak_correction()). Then, clusters
-    that have a size less than c_thresh are removed
+    that have a size less than c_thresh are removed. As in SPM, which provides c_thresh,
+    voxels that share a face or an edge belong to the same cluster (18 neighbors).
 
     Parameters
     ----------
@@ -67,12 +68,14 @@ def cluster_correction(
 
     import nibabel as nib
     import numpy as np
-    from scipy.ndimage.measurements import label
+    from scipy.ndimage import generate_binary_structure, label
 
     original_nifti = nib.load(t_map)
     data = original_nifti.get_fdata(dtype="float32")
     data[data < t_thresh] = 0
-    labeled_mask, num_features = label(data)
+    labeled_mask, num_features = label(
+        data, structure=generate_binary_structure(rank=3, connectivity=2)
+    )
     for i in range(1, num_features + 1):
         if np.sum(labeled_mask == i) < c_thresh:
             print(
@@ -213,7 +216,7 @@ def generate_output(t_map: str, figs: list, correction_name: str) -> None:
     out_folder = join(
         dirname(t_map), t_map_basename.replace("TStatistics", correction_name)
     )
-    makedirs(out_folder)
+    makedirs(out_folder, exist_ok=True)
     suffixes = (
         "GlassBrain.png",
         "axis-x_TStatistics.png",
