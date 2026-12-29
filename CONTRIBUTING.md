@@ -43,6 +43,7 @@ To sum up these steps:
 
 ```{.sourceCode .bash}
 git clone git@github.com:<username>/clinica.git
+cd clinica
 ```
 
 where `<username>` is your GitHub username.
