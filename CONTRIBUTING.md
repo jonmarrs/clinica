@@ -191,7 +191,7 @@ This project uses the [MkDocs](https://www.mkdocs.org/) tool with the [Material 
 
 A folder named `docs` contains all the files to build the documentation. These files are written in Markdown format.
 
-The documentation is built automatically for each Pull Request. You can preview the output for your PR by replacing and copying this URL in your browser:
+The documentation workflow is triggered for pull requests targeting `master`, `dev`, or a `maint-*` branch. After a successful preview workflow run, you can preview the output for your PR by replacing `<your-PR-ID>` with `PR-<number>` (for example, `PR-123`) in this URL and opening it in your browser:
 
 ```
 https://aramislab.paris.inria.fr/clinica/docs/public/<your-PR-ID>
