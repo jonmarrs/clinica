@@ -25,18 +25,18 @@ class DualSVMAlgorithm(base.MLAlgorithm):
             svc = SVC(
                 C=c,
                 kernel="precomputed",
-                probability=True,
                 tol=1e-6,
                 class_weight="balanced",
             )
         else:
-            svc = SVC(C=c, kernel="precomputed", probability=True, tol=1e-6)
+            svc = SVC(C=c, kernel="precomputed", tol=1e-6)
 
         svc.fit(kernel_train, y_train)
         y_hat_train = svc.predict(kernel_train)
         y_hat = svc.predict(x_test)
-        proba_test = svc.predict_proba(x_test)[:, 1]
-        auc = roc_auc_score(y_test, proba_test)
+        # Do not use predict_proba here: its probabilities come from an additional
+        # cross-validation, and can rank the participants in the reverse order.
+        auc = roc_auc_score(y_test, svc.decision_function(x_test))
 
         return svc, y_hat, auc, y_hat_train
 
@@ -137,12 +137,11 @@ class DualSVMAlgorithm(base.MLAlgorithm):
             svc = SVC(
                 C=best_c,
                 kernel="precomputed",
-                probability=True,
                 tol=1e-6,
                 class_weight="balanced",
             )
         else:
-            svc = SVC(C=best_c, kernel="precomputed", probability=True, tol=1e-6)
+            svc = SVC(C=best_c, kernel="precomputed", tol=1e-6)
 
         svc.fit(self._kernel, self._y)
 
