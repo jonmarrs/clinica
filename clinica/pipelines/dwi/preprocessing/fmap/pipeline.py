@@ -316,7 +316,7 @@ class DwiPreprocessingUsingPhaseDiffFMap(DWIPreprocessingPipeline):
         # Compute average b0 on corrected dataset (for brain mask extraction)
         compute_avg_b0 = npe.Node(
             nutil.Function(
-                input_names=["dwi_filename", "b_value_filename"],
+                input_names=["dwi_filename", "b_value_filename", "b_value_threshold"],
                 output_names=["reference_b0"],
                 function=compute_average_b0_task,
             ),

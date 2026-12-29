@@ -30,9 +30,11 @@ def test_rename_files_errors(tmp_path):
         )
 
 
-def test_rename_files(tmp_path):
+def test_rename_files(tmp_path, monkeypatch):
     from clinica.pipelines.dwi.utils import rename_files
 
+    (tmp_path / "node").mkdir()
+    monkeypatch.chdir(tmp_path / "node")
     assert rename_files(Path("sub-01_ses-M000_dwi_space-b0_preproc.bval"), {}) == ()
     (tmp_path / "foo/bar").mkdir(parents=True)
     (tmp_path / "foo/bar/baz.nii.gz").touch()
@@ -45,13 +47,17 @@ def test_rename_files(tmp_path):
             / "foo/bar/sub-02_ses-M666_foo.nii.gz": "_space-b0_fwhm-4_fmap.nii.gz",
         },
     ) == (
-        str(tmp_path / "foo/bar/sub-01_ses-M000_space-b0_preproc.nii.gz"),
-        str(tmp_path / "foo/bar/sub-01_ses-M000_space-b0_fwhm-4_fmap.nii.gz"),
+        str(tmp_path / "node/sub-01_ses-M000_space-b0_preproc.nii.gz"),
+        str(tmp_path / "node/sub-01_ses-M000_space-b0_fwhm-4_fmap.nii.gz"),
     )
-    assert (tmp_path / "foo/bar/sub-01_ses-M000_space-b0_preproc.nii.gz").exists()
-    assert (tmp_path / "foo/bar/sub-01_ses-M000_space-b0_fwhm-4_fmap.nii.gz").exists()
+    assert (tmp_path / "node/sub-01_ses-M000_space-b0_preproc.nii.gz").exists()
+    assert (tmp_path / "node/sub-01_ses-M000_space-b0_fwhm-4_fmap.nii.gz").exists()
     assert (tmp_path / "foo/bar/baz.nii.gz").exists()
     assert (tmp_path / "foo/bar/sub-02_ses-M666_foo.nii.gz").exists()
+    assert sorted(f.name for f in (tmp_path / "foo/bar").iterdir()) == [
+        "baz.nii.gz",
+        "sub-02_ses-M666_foo.nii.gz",
+    ]
 
 
 @pytest.mark.parametrize(

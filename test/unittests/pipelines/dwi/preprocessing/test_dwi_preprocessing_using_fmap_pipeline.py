@@ -98,3 +98,40 @@ def test_dwi_preprocessing_using_fmap_bias_correction_output(tmp_path):
     outputs = pipeline.get_node("4-RemoveBias").interface._list_outputs()
 
     assert isdefined(outputs["out_file"])
+
+
+def test_dwi_preprocessing_using_fmap_b0_threshold(tmp_path):
+    """Check that the low_bval parameter is used to compute the average b0."""
+    import nibabel as nib
+    import numpy as np
+
+    from clinica.pipelines.dwi.preprocessing.fmap.pipeline import (
+        DwiPreprocessingUsingPhaseDiffFMap,
+    )
+
+    caps = build_caps_directory(
+        tmp_path / "caps",
+        {
+            "pipelines": {"dwi-preprocessing-using-phasediff-fmap": {}},
+            "subjects": {"sub-01": ["ses-M000"]},
+        },
+    )
+    pipeline = DwiPreprocessingUsingPhaseDiffFMap(
+        caps_directory=str(caps),
+        base_dir=str(tmp_path / "base_dir"),
+        parameters={"low_bval": 10, "use_cuda": False, "initrand": False},
+    )
+    pipeline._build_core_nodes()
+    dwi = np.stack([np.full((2, 2, 2), value) for value in (1.0, 50.0, 3.0)], axis=-1)
+    nib.Nifti1Image(dwi, np.eye(4)).to_filename(tmp_path / "dwi.nii.gz")
+    (tmp_path / "dwi.bval").write_text("0 1000 10")
+
+    for name in ("compute_reference_b0.reference_b0", "5a-ComputeB0Average"):
+        interface = pipeline.get_node(name).interface
+        interface.inputs.dwi_filename = str(tmp_path / "dwi.nii.gz")
+        interface.inputs.b_value_filename = str(tmp_path / "dwi.bval")
+        outputs = interface.run().outputs.get()
+        (average,) = [nib.load(filename) for filename in outputs.values()]
+
+        assert average.shape == (2, 2, 2, 1)
+        assert np.all(average.get_fdata() == 2.0)

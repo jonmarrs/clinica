@@ -337,7 +337,7 @@ def compute_reference_b0(
     # Compute the reference b0
     reference_b0 = npe.Node(
         niu.Function(
-            input_names=["dwi_filename", "b_value_filename"],
+            input_names=["dwi_filename", "b_value_filename", "b_value_threshold"],
             output_names=["out_b0_average"],
             function=compute_average_b0_task,
         ),

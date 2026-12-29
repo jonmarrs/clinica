@@ -15,6 +15,8 @@ def rename_files(in_caps_dwi: Path, mapping: Dict[Path, str]) -> Tuple[str, ...]
 
     The new files are symbolic links to old files.
     For this reason, the old files still exists after renaming.
+    They are created in the current working directory, because the
+    old files can be in the BIDS dataset, which must not be modified.
 
     Parameters
     ----------
@@ -38,7 +40,7 @@ def rename_files(in_caps_dwi: Path, mapping: Dict[Path, str]) -> Tuple[str, ...]
     for original_file, suffix in mapping.items():
         rename = Rename()
         rename.inputs.in_file = str(original_file)
-        rename.inputs.format_string = str(original_file.parent / f"{bids_id}{suffix}")
+        rename.inputs.format_string = f"{bids_id}{suffix}"
         renamed_files.append(rename.run().outputs.out_file)
 
     return tuple(renamed_files)
