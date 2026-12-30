@@ -30,6 +30,17 @@ def test_atlas_factory_error():
         atlas_factory("foo")
 
 
+@pytest.mark.parametrize("atlas_name", [None, 42, 1.5, b"AAL2", ["AAL2"]])
+def test_atlas_factory_error_non_string(atlas_name):
+    from clinica.utils.atlas import atlas_factory
+
+    with pytest.raises(
+        ValueError,
+        match="is not a valid AtlasName",
+    ):
+        atlas_factory(atlas_name)
+
+
 @pytest.mark.parametrize(
     "atlas_name,atlas",
     [

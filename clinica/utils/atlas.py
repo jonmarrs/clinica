@@ -429,6 +429,8 @@ def atlas_factory(atlas_name: Union[str, AtlasName, BaseAtlas]) -> BaseAtlas:
         return atlas_name
     if isinstance(atlas_name, str):
         atlas_name = AtlasName(atlas_name)
+    if not isinstance(atlas_name, AtlasName):
+        raise ValueError(f"{atlas_name!r} is not a valid AtlasName")
     if atlas_name == AtlasName.AAL2:
         return AAL2()
     if atlas_name == AtlasName.AICHA:
