@@ -102,3 +102,26 @@ def test_extract_group_ids_errors(tmp_path):
         match="Group ID 'foo' is not a valid group ID: it must start with 'group-'.",
     ):
         extract_group_ids(tmp_path)
+
+
+@pytest.mark.parametrize("label", [123, None, "café", "α1"])
+def test_check_group_label_rejects_non_ascii_or_non_string(label):
+    from clinica.utils.group import GroupLabel
+
+    with pytest.raises(ValueError, match="is not a valid group label"):
+        GroupLabel(label)
+
+
+@pytest.mark.parametrize("folder_name", [123, None])
+def test_group_id_rejects_non_string(folder_name):
+    from clinica.utils.group import GroupID
+
+    with pytest.raises(ValueError, match="is not a valid group ID"):
+        GroupID(folder_name)
+
+
+def test_group_id_rejects_non_ascii_label():
+    from clinica.utils.group import GroupID
+
+    with pytest.raises(ValueError, match="is not a valid group label"):
+        GroupID("group-café")
