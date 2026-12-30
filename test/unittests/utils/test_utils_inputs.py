@@ -166,6 +166,28 @@ def test_get_entities(tmp_path):
     }
 
 
+def test_get_entities_suffix_sharing_characters_with_entity_value(tmp_path):
+    """Only the common suffix itself is stripped, not trailing characters
+    of the preceding entity value that happen to occur in the suffix.
+
+    Regression test: ``rstrip("_T1w")`` turned ``run-01`` into ``run-0``,
+    ``run-11`` into ``run-`` and ``ses-M001`` into ``ses-M00``.
+    """
+    from clinica.utils.inputs import _get_entities
+
+    files = [
+        tmp_path / "sub-01_ses-M000_run-01_T1w.nii.gz",
+        tmp_path / "sub-01_ses-M000_run-11_T1w.nii.gz",
+        tmp_path / "sub-01_ses-M001_T1w.nii.gz",
+    ]
+
+    assert _get_entities(files, "_T1w") == {
+        "run": {"01", "11"},
+        "ses": {"M000", "M001"},
+        "sub": {"01"},
+    }
+
+
 @pytest.mark.parametrize(
     "files",
     [
