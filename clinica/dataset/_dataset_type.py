@@ -50,7 +50,7 @@ def get_dataset_type(directory: Union[str, Path]) -> DatasetType:
         with open(directory / "dataset_description.json", "r") as fp:
             metadata = json.load(fp)
         dataset_type = DatasetType(metadata["DatasetType"])
-    except (json.decoder.JSONDecodeError, KeyError):
+    except (json.decoder.JSONDecodeError, KeyError, TypeError, ValueError):
         raise ClinicaDatasetError(
             f"The directory ({directory}) you provided has a badly formatted dataset_description.json file."
         )
