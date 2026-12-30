@@ -66,13 +66,23 @@ def get_participants_long_id(
     """
     from .participant import get_unique_subjects
 
-    _, sessions_for_each_subject = get_unique_subjects(participant_ids, session_ids)
+    unique_participants, sessions_for_each_subject = get_unique_subjects(
+        participant_ids, session_ids
+    )
 
-    long_ids = []
-    for sessions in sessions_for_each_subject:
-        long_ids += [get_long_id(sessions)] * len(sessions)
+    # get_unique_subjects groups (and sorts) participants, so its output
+    # order does not match the input order when participants are unsorted
+    # or interleaved. Map each participant to its long ID and return the
+    # IDs aligned with the input participant_ids, as callers zip the
+    # result with the input participant/session lists.
+    long_id_by_participant = {
+        participant_id: get_long_id(sessions)
+        for participant_id, sessions in zip(
+            unique_participants, sessions_for_each_subject
+        )
+    }
 
-    return long_ids
+    return [long_id_by_participant[participant_id] for participant_id in participant_ids]
 
 
 def save_long_id(

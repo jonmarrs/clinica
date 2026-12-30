@@ -49,7 +49,21 @@ def test_get_long_id_errors(session_ids):
             ["sub-CLNC01", "sub-CLNC01", "sub-CLNC02"],
             ["ses-M000", "ses-M018", "ses-M000"],
             ["long-M000M018", "long-M000M018", "long-M000"],
-        )
+        ),
+        # Long IDs must stay aligned with the input order: callers zip the
+        # result with the input participant/session lists. Unsorted or
+        # interleaved participants must not receive another participant's
+        # long ID.
+        (
+            ["sub-CLNC02", "sub-CLNC01", "sub-CLNC02"],
+            ["ses-M000", "ses-M018", "ses-M036"],
+            ["long-M000M036", "long-M018", "long-M000M036"],
+        ),
+        (
+            ["sub-CLNC01", "sub-CLNC02", "sub-CLNC01"],
+            ["ses-M000", "ses-M018", "ses-M036"],
+            ["long-M000M036", "long-M018", "long-M000M036"],
+        ),
     ],
 )
 def test_get_participants_long_id(participant_ids, session_ids, expected):
