@@ -1,6 +1,7 @@
 """This module contains SPM utilities."""
 import warnings
 from enum import Enum
+from numbers import Integral
 from os import PathLike
 from pathlib import Path
 
@@ -23,6 +24,10 @@ class SPMTissue(str, Enum):
 
 
 def get_spm_tissue_from_index(index: int) -> SPMTissue:
+    # Reject bool (an Integral subclass, True == 1) and non-integral types
+    # such as float (1.0 == 1): only a genuine integer index is valid.
+    if isinstance(index, bool) or not isinstance(index, Integral):
+        raise ValueError(f"No SPM tissue matching index {index}.")
     if index == 1:
         return SPMTissue.GRAY_MATTER
     if index == 2:

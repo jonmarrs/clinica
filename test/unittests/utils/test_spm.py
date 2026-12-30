@@ -9,7 +9,9 @@ from clinica.utils.exceptions import ClinicaMissingDependencyError
 from clinica.utils.spm import SPMTissue
 
 
-@pytest.mark.parametrize("index", [-1, 0, 7, 10.2, 3.3, "foo", "3", "", None])
+@pytest.mark.parametrize(
+    "index", [-1, 0, 7, 10.2, 3.3, 1.0, 2.0, True, False, "foo", "3", "", None]
+)
 def test_get_spm_tissue_from_index_error(index):
     from clinica.utils.spm import get_spm_tissue_from_index
 
@@ -31,7 +33,7 @@ def test_get_spm_tissue_from_index_error(index):
         (6, SPMTissue.BACKGROUND, "background"),
     ],
 )
-def test_get_spm_tissue_from_index_error(index, expected, expected_value):
+def test_get_spm_tissue_from_index(index, expected, expected_value):
     from clinica.utils.spm import get_spm_tissue_from_index
 
     assert get_spm_tissue_from_index(index) == expected
