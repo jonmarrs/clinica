@@ -28,7 +28,14 @@ def container_from_filename(bids_or_caps_filename: str) -> str:
     import os
     import re
 
-    m = re.search(r"(sub-[a-zA-Z0-9]+)/(ses-[a-zA-Z0-9]+)", bids_or_caps_filename)
+    # Require whole path components: a "sub-.../ses-..." pattern embedded in
+    # a larger component (e.g. "archive-sub-CLNC01/ses-M000" or
+    # "sub-CLNC01/ses-M000_backup") is not a participant/session directory
+    # and must not silently determine the output container.
+    m = re.search(
+        r"(?:^|/)(sub-[a-zA-Z0-9]+)/(ses-[a-zA-Z0-9]+)(?:/|$)",
+        bids_or_caps_filename,
+    )
     if not m:
         raise ValueError(
             f"Input filename {bids_or_caps_filename} is not in a BIDS or CAPS compliant format."
