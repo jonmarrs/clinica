@@ -64,6 +64,24 @@ def test_check_bids_dataset_no_subject_error(tmp_path):
         check_bids_dataset(tmp_path)
 
 
+def test_check_bids_dataset_subject_file_is_not_a_subject_folder(tmp_path):
+    from clinica.dataset import check_bids_dataset
+
+    with open(tmp_path / "dataset_description.json", "w") as fp:
+        json.dump({"Name": "Test", "DatasetType": "raw", "BIDSVersion": "1.7.0"}, fp)
+    # A regular file named like a subject is not a subject folder.
+    (tmp_path / "sub-01").touch()
+
+    with pytest.raises(
+        ClinicaBIDSError,
+        match=(
+            "Your BIDS directory does not contains a single folder whose name starts with 'sub-'. "
+            "Check that your folder follow BIDS standard."
+        ),
+    ):
+        check_bids_dataset(tmp_path)
+
+
 def test_check_bids_dataset(tmp_path):
     from clinica.dataset import check_bids_dataset
 
