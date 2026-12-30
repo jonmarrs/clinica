@@ -277,6 +277,51 @@ def test_extract_metadata_from_json(tmp_path, json_data_for_test):
     ]
 
 
+@pytest.mark.parametrize("patch", [{}, None, {"other": "value"}])
+def test_extract_metadata_from_json_unrecovered_keys_error(
+    tmp_path, json_data_for_test, patch
+):
+    """A handler that does not recover every missing key must surface the
+    documented ClinicaException, not a bare KeyError/TypeError."""
+    from clinica.utils.exceptions import ClinicaException
+    from clinica.utils.filemanip import extract_metadata_from_json
+
+    with pytest.raises(
+        ClinicaException,
+        match="Clinica could not find the following keys in the following JSON file",
+    ):
+        extract_metadata_from_json(
+            tmp_path / "foo.json",
+            ["foo", "baz"],
+            handle_missing_keys=lambda data, missing_keys: patch,
+        )
+
+
+def test_extract_metadata_from_json_recovered_keys(tmp_path, json_data_for_test):
+    from clinica.utils.filemanip import extract_metadata_from_json
+
+    assert extract_metadata_from_json(
+        tmp_path / "foo.json",
+        ["foo", "baz"],
+        handle_missing_keys=lambda data, missing_keys: {"baz": "baz_val"},
+    ) == ["foo_val", "baz_val"]
+
+
+def test_extract_metadata_from_json_non_object_error(tmp_path):
+    """A JSON file whose top level is not an object has no keys to extract."""
+    from clinica.utils.exceptions import ClinicaException
+    from clinica.utils.filemanip import extract_metadata_from_json
+
+    with open(tmp_path / "foo.json", "w") as fp:
+        json.dump(["foo", "bar"], fp)
+
+    with pytest.raises(
+        ClinicaException,
+        match="Clinica could not find the following keys in the following JSON file",
+    ):
+        extract_metadata_from_json(tmp_path / "foo.json", ["foo"])
+
+
 def test_delete_directories(tmp_path):
     from clinica.utils.filemanip import delete_directories
 
