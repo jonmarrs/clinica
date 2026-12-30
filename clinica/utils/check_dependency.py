@@ -5,6 +5,7 @@ These functions can check binaries, software (e.g. FreeSurfer) or toolboxes (e.g
 import functools
 import json
 import os
+import re
 from enum import Enum
 from functools import partial
 from pathlib import Path
@@ -569,10 +570,12 @@ _get_convert3d_version = partial(
 
 
 def _get_mcr_version() -> Version:
-    import os
-
-    mcr_home_path = Path(os.environ.get("MCR_HOME"))
-    raw_version = mcr_home_path.parent.name
+    if not (mcr_home := os.environ.get("MCR_HOME", "")):
+        raise ClinicaMissingDependencyError(
+            "Clinica could not find MCR software: "
+            "the MCR_HOME variable is not set."
+        )
+    raw_version = Path(mcr_home).parent.name
     return _map_mcr_release_to_version_number(raw_version)
 
 
@@ -583,6 +586,9 @@ def _map_mcr_release_to_version_number(mcr_release: str) -> Version:
     to its version number, 0.0.0 is returned.
     If the release is >= 2024a, we use the fact that Matlab is now using proper calendar versioning.
     If the release is in-between, we use a hardcoded mapping.
+    Anything that is not a release name (a four-digit year followed by 'a' or 'b'),
+    for instance when MCR_HOME does not sit under a release folder, is unknown
+    and also maps to 0.0.0 rather than raising or guessing a version.
     """
     mcr_versions_mapping = {
         "2023b": Version("23.2"),
@@ -602,9 +608,13 @@ def _map_mcr_release_to_version_number(mcr_release: str) -> Version:
         "2016b": Version("9.1"),
         "2016a": Version("9.0.1"),
     }
-    if int(mcr_release[:4]) >= 2024:
-        return Version(f"{mcr_release[2:4]}.{'1' if mcr_release[-1] == 'a' else '2'}")
-    return mcr_versions_mapping.get(mcr_release, Version("0.0.0"))
+    match = re.fullmatch(r"(\d{4})([abAB])", mcr_release)
+    if match is None:
+        return Version("0.0.0")
+    year, suffix = int(match.group(1)), match.group(2).lower()
+    if year >= 2024:
+        return Version(f"{str(year)[2:]}.{'1' if suffix == 'a' else '2'}")
+    return mcr_versions_mapping.get(f"{year}{suffix}", Version("0.0.0"))
 
 
 def _check_software_version(

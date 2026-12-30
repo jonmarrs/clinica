@@ -392,6 +392,50 @@ def test_get_mcr_version(tmp_path, version, expected):
         assert get_software_version("MCR") == expected
 
 
+@pytest.mark.parametrize(
+    "version,expected",
+    [
+        ("2024b", Version("24.2")),
+        ("2024A", Version("24.1")),
+        ("2023B", Version("23.2")),
+        # Not release names: unknown, must not raise nor guess a version.
+        ("", Version("0.0.0")),
+        ("v95", Version("0.0.0")),
+        ("MCR", Version("0.0.0")),
+        ("MATLAB_Runtime", Version("0.0.0")),
+        ("2024", Version("0.0.0")),
+        ("2024c", Version("0.0.0")),
+        ("20245a", Version("0.0.0")),
+    ],
+)
+def test_map_mcr_release_to_version_number_edge_cases(version, expected):
+    from clinica.utils.check_dependency import _map_mcr_release_to_version_number  # noqa
+
+    assert _map_mcr_release_to_version_number(version) == expected
+
+
+def test_get_mcr_version_without_release_folder(tmp_path):
+    from clinica.utils.check_dependency import get_software_version
+
+    with mock.patch.dict(
+        os.environ,
+        {"MCR_HOME": str(tmp_path / "MATLAB_Runtime" / "v95")},
+    ):
+        assert get_software_version("MCR") == Version("0.0.0")
+
+
+@pytest.mark.parametrize("env", [{}, {"MCR_HOME": ""}])
+def test_get_mcr_version_env_not_set(env):
+    from clinica.utils.check_dependency import get_software_version
+
+    with mock.patch.dict(os.environ, env, clear=True):
+        with pytest.raises(
+            ClinicaMissingDependencyError,
+            match="the MCR_HOME variable is not set",
+        ):
+            get_software_version("MCR")
+
+
 def test_get_petpvc_version():
     from clinica.utils.check_dependency import get_software_version
 
