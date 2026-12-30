@@ -518,14 +518,26 @@ def extract_metadata_from_json(
         raise FileNotFoundError(
             f"Clinica could not open the following JSON file: {json_file}"
         )
+    if not isinstance(data, dict):
+        raise ClinicaException(
+            "Clinica could not find the following keys in the following JSON "
+            f"file: {sorted(set(list_keys))}. The JSON file does not contain "
+            f"an object: {json_file}"
+        )
     missing_keys = set(list_keys).difference(set(data.keys()))
     if len(missing_keys) > 0 and handle_missing_keys is None:
         raise ClinicaException(
-            f"Clinica could not find the following keys in the following JSON file: {missing_keys}."
+            f"Clinica could not find the following keys in the following JSON file: {sorted(missing_keys)}."
         )
-    if handle_missing_keys:
+    if missing_keys and handle_missing_keys:
         patch = handle_missing_keys(data, missing_keys)
-        data.update(patch)
+        if isinstance(patch, dict):
+            data.update(patch)
+        still_missing = set(list_keys).difference(set(data.keys()))
+        if still_missing:
+            raise ClinicaException(
+                f"Clinica could not find the following keys in the following JSON file: {sorted(still_missing)}."
+            )
     return [data[k] for k in list_keys]
 
 
