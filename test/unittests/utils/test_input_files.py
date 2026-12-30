@@ -166,3 +166,14 @@ def test_pet_linear_nii(input_parameters, expected_description, expected_pattern
     assert query["description"] == expected_description
     assert query["needed_pipeline"] == "pet-linear"
     assert str(query["pattern"]) == expected_pattern
+
+
+@pytest.mark.parametrize("space", ["MNI", "t1w", "foo", "", None, 42])
+def test_pet_linear_nii_invalid_space(space):
+    from clinica.utils.input_files import pet_linear_nii
+
+    with pytest.raises(
+        ValueError,
+        match="Invalid space .* for pet_linear_nii",
+    ):
+        pet_linear_nii(space=space)
