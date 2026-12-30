@@ -137,3 +137,25 @@ def test_read_participant_tsv(tmp_path):
             match=f"The TSV file does not contain {column} column",
         ):
             _read_participant_tsv(tmp_path / "foo.tsv")
+
+
+@pytest.mark.parametrize(
+    "content, column",
+    [
+        ("participant_id\tsession_id\nsub-01\t\n", "session_id"),
+        ("participant_id\tsession_id\n\tses-M000\n", "participant_id"),
+        ("participant_id\tsession_id\nsub-01\t   \n", "session_id"),
+        ("participant_id\tsession_id\n   \tses-M000\n", "participant_id"),
+    ],
+)
+def test_read_participant_tsv_missing_value(tmp_path, content, column):
+    from clinica.utils.exceptions import ClinicaException
+    from clinica.utils.participant import _read_participant_tsv
+
+    (tmp_path / "foo.tsv").write_text(content)
+
+    with pytest.raises(
+        ClinicaException,
+        match=f"The TSV file contains a missing {column} value",
+    ):
+        _read_participant_tsv(tmp_path / "foo.tsv")
