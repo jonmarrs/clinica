@@ -25,8 +25,10 @@ class GroupLabel(UserString):
 
     @classmethod
     def validate(cls, value: str) -> str:
-        if value.isalnum():
-            return value
+        if isinstance(value, (str, UserString)):
+            value = str(value)
+            if value.isascii() and value.isalnum():
+                return value
         raise ValueError(
             f"Group label '{value}' is not a valid group label: it must be composed only by letters and/or numbers."
         )
@@ -43,7 +45,9 @@ class GroupID(UserString):
 
     @classmethod
     def validate(cls, value: str) -> str:
-        if not value.startswith("group-"):
+        if isinstance(value, (str, UserString)):
+            value = str(value)
+        if not isinstance(value, str) or not value.startswith("group-"):
             raise ValueError(
                 f"Group ID '{value}' is not a valid group ID: it must start with 'group-'."
             )
