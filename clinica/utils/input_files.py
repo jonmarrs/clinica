@@ -700,6 +700,11 @@ def pet_linear_nii(
 ) -> dict:
     from pathlib import Path
 
+    if space not in ("mni", "T1w"):
+        raise ValueError(
+            f"Invalid space {space!r} for pet_linear_nii. "
+            "Valid spaces are 'mni' and 'T1w'."
+        )
     tracer_filter = "*"
     tracer_description = ""
     if acq_label:
