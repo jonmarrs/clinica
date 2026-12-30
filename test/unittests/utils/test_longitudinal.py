@@ -16,6 +16,10 @@ import pytest
         (["ses-e1"], "long-e1"),
         (["ses-ses1"], "long-ses1"),
         (["ses-se"], "long-se"),
+        # The long ID identifies a set of sessions: duplicates must not
+        # change it.
+        (["ses-M000", "ses-M000"], "long-M000"),
+        (["ses-M018", "ses-M000", "ses-M018"], "long-M000M018"),
     ],
 )
 def test_get_long_id(session_ids, expected):
@@ -30,6 +34,12 @@ def test_get_long_id(session_ids, expected):
         ["foo", "bar", "baz"],
         ["1", "2", "3"],
         ["SES-M000", "SES-M001"],
+        # Empty input / empty label would otherwise yield "long-".
+        [],
+        ["ses-"],
+        ["ses-M000", "ses-"],
+        [None],
+        [123],
     ],
 )
 def test_get_long_id_errors(session_ids):
@@ -63,6 +73,12 @@ def test_get_long_id_errors(session_ids):
             ["sub-CLNC01", "sub-CLNC02", "sub-CLNC01"],
             ["ses-M000", "ses-M018", "ses-M036"],
             ["long-M000M036", "long-M018", "long-M000M036"],
+        ),
+        # Repeated participant/session rows must not change the long ID.
+        (
+            ["sub-CLNC01", "sub-CLNC01", "sub-CLNC01"],
+            ["ses-M000", "ses-M000", "ses-M018"],
+            ["long-M000M018", "long-M000M018", "long-M000M018"],
         ),
     ],
 )

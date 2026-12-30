@@ -30,13 +30,24 @@ def get_long_id(session_ids: List[str]) -> str:
     >>> get_long_id(['ses-M018', 'ses-M036', 'ses-M000'])
     'long-M000M018M036'
     """
-    if not all([session_id.startswith("ses-") for session_id in session_ids]):
+    # An empty list (or an empty label, "ses-") would silently produce
+    # the malformed ID "long-", and non-string entries would leak an
+    # AttributeError instead of the documented ValueError.
+    if not session_ids or not all(
+        isinstance(session_id, str)
+        and session_id.startswith("ses-")
+        and session_id.removeprefix("ses-")
+        for session_id in session_ids
+    ):
         raise ValueError(
             "Expected a list of session IDs of the form ses-XXX, "
             f"but received {session_ids} instead."
         )
+    # The long ID identifies a *set* of sessions: duplicate entries
+    # (e.g. repeated participant/session rows) must not change it, so
+    # ["ses-M000", "ses-M000"] and ["ses-M000"] share "long-M000".
     return "long-" + "".join(
-        [session_id.removeprefix("ses-") for session_id in sorted(session_ids)]
+        session_id.removeprefix("ses-") for session_id in sorted(set(session_ids))
     )
 
 
