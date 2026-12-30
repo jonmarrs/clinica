@@ -53,7 +53,16 @@ def _check_bids_is_not_empty(directory: Path):
 
 
 def _check_bids_has_at_least_one_subject_folder(directory: Path):
-    if len([f for f in directory.iterdir() if f.name.startswith("sub-")]) == 0:
+    if (
+        len(
+            [
+                f
+                for f in directory.iterdir()
+                if f.name.startswith("sub-") and f.is_dir()
+            ]
+        )
+        == 0
+    ):
         raise ClinicaBIDSError(
             "Your BIDS directory does not contains a single folder whose name "
             "starts with 'sub-'. Check that your folder follow BIDS standard."
