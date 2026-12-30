@@ -368,6 +368,39 @@ def test_clip_nifti(
     assert_nifti_equal(clipped, tmp_path / "expected.nii.gz")
 
 
+@pytest.mark.parametrize(
+    "threshold_low,threshold_high",
+    [
+        (5.0, 1.0),  # inverted range: np.clip would flatten to high
+        (float("nan"), None),
+        (None, float("nan")),
+        (float("inf"), None),
+        (None, float("-inf")),
+        (True, None),
+        ("0", None),
+    ],
+)
+def test_clip_nifti_invalid_thresholds(tmp_path, threshold_low, threshold_high):
+    from clinica.utils.image import clip_nifti
+
+    build_test_image_cubic_object(
+        shape=(10, 10, 10),
+        background_value=0.0,
+        object_value=1.0,
+        object_size=2,
+    ).to_filename(tmp_path / "input.nii.gz")
+
+    with pytest.raises(ValueError, match="clipping threshold"):
+        clip_nifti(
+            tmp_path / "input.nii.gz",
+            low=threshold_low,
+            high=threshold_high,
+            output_dir=tmp_path,
+        )
+    # No (destroyed) output image must be written for invalid bounds.
+    assert not (tmp_path / "input_clipped.nii.gz").exists()
+
+
 def test_nifti_image_file_not_exist_error(tmp_path):
     from clinica.utils.image import NiftiImage
 
