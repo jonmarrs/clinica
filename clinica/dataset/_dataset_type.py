@@ -60,7 +60,7 @@ def get_dataset_type(directory: Union[str, Path]) -> DatasetType:
 def _check_dataset_description_exists_in_dataset(directory: Path):
     from clinica.utils.exceptions import ClinicaDatasetError
 
-    if not (directory / "dataset_description.json").exists():
+    if not (directory / "dataset_description.json").is_file():
         raise ClinicaDatasetError(
             f"The directory ({directory}) you provided is missing a dataset_description.json file."
         )
