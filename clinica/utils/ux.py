@@ -46,6 +46,12 @@ def _get_message_images_to_process(
     """Build the message displaying the images to process."""
     from collections import defaultdict
 
+    if len(participant_ids) != len(session_ids):
+        raise ValueError(
+            "The number of participants should match the number of sessions.\n"
+            f"You provided the following participants: {participant_ids}.\n"
+            f"And the following sessions: {session_ids}."
+        )
     subject_to_sessions = defaultdict(list)
     for participant, session in zip(participant_ids, session_ids):
         subject_to_sessions[participant].append(session)

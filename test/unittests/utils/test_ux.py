@@ -107,6 +107,25 @@ def test_get_message_images_to_process_custom_max_number_of_lines(
     )
 
 
+@pytest.mark.parametrize(
+    "subjects,sessions",
+    [
+        (("sub-01", "sub-02"), ("ses-M000",)),
+        (("sub-01",), ("ses-M000", "ses-M006")),
+        ((), ("ses-M000",)),
+        (("sub-01",), ()),
+    ],
+)
+def test_get_message_images_to_process_mismatched_lengths(subjects, sessions):
+    from clinica.utils.ux import _get_message_images_to_process
+
+    with pytest.raises(
+        ValueError,
+        match="The number of participants should match the number of sessions",
+    ):
+        _get_message_images_to_process(subjects, sessions)
+
+
 def test_get_group_message_empty(tmp_path):
     from clinica.utils.ux import _get_group_message
 
