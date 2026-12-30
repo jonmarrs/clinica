@@ -9,6 +9,11 @@ from clinica.utils.pet import Tracer
         ("sub-1_ses-1_trc-18FFDG_pet.nii.gz", Tracer.FDG),
         ("sub-1_ses-1_acq-18FFDG_pet.nii.gz", Tracer.FDG),
         ("sub-1_ses-1_trc-18FFDG_acq-18FFDG_pet.nii.gz", Tracer.FDG),
+        # "trc" is authoritative: a non-tracer acquisition label, or a
+        # different tracer in the legacy "acq" entity, must not override it.
+        ("sub-1_ses-1_trc-18FFDG_acq-foo_pet.nii.gz", Tracer.FDG),
+        ("sub-1_ses-1_acq-foo_trc-18FFDG_pet.nii.gz", Tracer.FDG),
+        ("sub-1_ses-1_trc-18FFDG_acq-11CPIB_pet.nii.gz", Tracer.FDG),
         ("sub-1_ses-1_trc-11CPIB_pet.nii.gz", Tracer.PIB),
         ("sub-1_ses-1_trc-18FFBB_pet.nii.gz", Tracer.FBB),
         ("sub-1_ses-1_trc-18FFMM_pet.nii.gz", Tracer.FMM),
@@ -29,6 +34,10 @@ def test_get_pet_tracer_from_filename_success(filename, expected):
         "sub-1_ses-1_trc-///_pet.nii.gz",
         "sub-1_ses-1_trc-foo_pet.nii.gz",
         "sub-1_ses-1_pet.nii.gz",
+        # Entities embedded in another component are not BIDS entities.
+        "sub-1_ses-1_xtrc-18FFDG_pet.nii.gz",
+        "sub-1_ses-1_desc-xtrc-18FFDG_pet.nii.gz",
+        "sub-1_ses-1_xacq-18FFDG_pet.nii.gz",
     ],
 )
 def test_get_pet_tracer_from_filename_error(filename):

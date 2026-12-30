@@ -78,10 +78,16 @@ def get_pet_tracer_from_filename(filename: str) -> Tracer:
     import re
 
     tracer = None
+    # The BIDS "trc" entity is authoritative for the tracer. The legacy
+    # "acq" entity is only a fallback: an acquisition label must not
+    # override (or invalidate) a tracer given via "trc". Entities must
+    # also appear as whole filename components, so that e.g. "xtrc-..."
+    # or a label embedding "trc-..." is not mistaken for the entity.
     for entity in ("trc", "acq"):
-        m = re.search(rf"({entity}-[a-zA-Z0-9]+)", filename)
+        m = re.search(rf"(?:^|_){entity}-([a-zA-Z0-9]+)(?=_|\.|$)", filename)
         if m:
-            tracer = m.group(1)[4:].upper()
+            tracer = m.group(1).upper()
+            break
     if tracer is None:
         raise ValueError(
             f"Could not extract the PET tracer from the following file name {filename}."
