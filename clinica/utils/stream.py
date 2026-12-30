@@ -33,6 +33,10 @@ def get_logging_level(level: Union[str, int, LoggingLevel]) -> LoggingLevel:
         if level == "critical":
             return LoggingLevel.CRITICAL
         raise ValueError(f"Logging level {level} is not valid.")
+    # bool is a subclass of int, so True/False would otherwise be silently
+    # accepted as DEBUG / an invalid level instead of being rejected.
+    if isinstance(level, bool) or not isinstance(level, int):
+        raise ValueError(f"Logging level {level} is not valid.")
     return LoggingLevel(level)
 
 
@@ -55,7 +59,9 @@ def cprint(msg: str, lvl: Optional[Union[str, int, LoggingLevel]] = None) -> Non
     """
     from logging import getLogger
 
-    lvl = lvl or LoggingLevel.INFO
+    # Only None means "use the default": falsy levels such as 0, "" or
+    # False are invalid and must raise instead of silently logging at INFO.
+    lvl = LoggingLevel.INFO if lvl is None else lvl
     lvl = get_logging_level(lvl)
     logger = getLogger("clinica")
 
