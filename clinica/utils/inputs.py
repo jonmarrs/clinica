@@ -197,7 +197,7 @@ def _get_entities(files: list[Path], common_suffix: str) -> dict:
 
     found_entities = dict()
     for f in files:
-        entities = get_filename_no_ext(f.name).rstrip(common_suffix).split("_")
+        entities = get_filename_no_ext(f.name).removesuffix(common_suffix).split("_")
         for entity in entities:
             entity_name, entity_value = entity.split("-")
             if entity_name in found_entities:
