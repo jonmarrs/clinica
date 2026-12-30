@@ -129,6 +129,7 @@ def _read_participant_tsv(
     ClinicaException
         If `tsv_file` is not a file.
         If `participant_id` or `session_id` column is missing from TSV file.
+        If a `participant_id` or `session_id` value is missing or blank.
 
     Examples
     --------
@@ -159,10 +160,22 @@ def _read_participant_tsv(
                 f"The TSV file does not contain {column} column (path: {tsv_file})"
             )
 
-    return (
-        [sub.strip(" ") for sub in list(df.participant_id)],
-        [ses.strip(" ") for ses in list(df.session_id)],
-    )
+    def _clean_column(column: str) -> list[str]:
+        values = []
+        for value in df[column]:
+            # Pandas represents an empty cell as NaN (a float), so calling
+            # ``.strip`` on it used to crash with AttributeError instead of
+            # reporting the malformed TSV. A whitespace-only cell likewise
+            # slipped through as an empty ID.
+            if not isinstance(value, str) or not value.strip():
+                raise ClinicaException(
+                    f"The TSV file contains a missing {column} value "
+                    f"(path: {tsv_file})"
+                )
+            values.append(value.strip(" "))
+        return values
+
+    return _clean_column("participant_id"), _clean_column("session_id")
 
 
 def get_subject_session_list(
