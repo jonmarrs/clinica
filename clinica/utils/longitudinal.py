@@ -36,7 +36,7 @@ def get_long_id(session_ids: List[str]) -> str:
             f"but received {session_ids} instead."
         )
     return "long-" + "".join(
-        [session_id.lstrip("ses-") for session_id in sorted(session_ids)]
+        [session_id.removeprefix("ses-") for session_id in sorted(session_ids)]
     )
 
 

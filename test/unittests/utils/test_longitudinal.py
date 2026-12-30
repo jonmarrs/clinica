@@ -8,6 +8,14 @@ import pytest
         (["ses-M000", "ses-M018", "ses-M036"], "long-M000M018M036"),
         (["ses-M018", "ses-M036", "ses-M000"], "long-M000M018M036"),
         (["ses-foo", "ses-bar", "ses-baz", "ses-foobar"], "long-barbazfoofoobar"),
+        # Labels starting with characters from the "ses-" prefix must be
+        # preserved in full: only the prefix itself is stripped, so these
+        # must not collide with e.g. "ses-1" or "ses-creening".
+        (["ses-screening"], "long-screening"),
+        (["ses-entry"], "long-entry"),
+        (["ses-e1"], "long-e1"),
+        (["ses-ses1"], "long-ses1"),
+        (["ses-se"], "long-se"),
     ],
 )
 def test_get_long_id(session_ids, expected):
