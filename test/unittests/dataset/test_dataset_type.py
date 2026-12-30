@@ -42,3 +42,16 @@ def test_get_dataset_type_badly_formatted_description(tmp_path, metadata):
         match="badly formatted dataset_description.json",
     ):
         get_dataset_type(tmp_path)
+
+
+def test_get_dataset_type_description_is_a_directory(tmp_path):
+    from clinica.dataset import get_dataset_type
+    from clinica.utils.exceptions import ClinicaDatasetError
+
+    (tmp_path / "dataset_description.json").mkdir()
+
+    with pytest.raises(
+        ClinicaDatasetError,
+        match="missing a dataset_description.json file",
+    ):
+        get_dataset_type(tmp_path)
