@@ -138,6 +138,31 @@ def clip_nifti(
     """
     from .filemanip import get_filename_no_ext
 
+    # np.clip silently destroys the image for invalid bounds: an inverted
+    # range (low > high) flattens every voxel to `high`, and a NaN bound
+    # turns every voxel into NaN. Reject those before writing any output.
+    # Infinite bounds are only meaningful as no-ops (-inf low / +inf high).
+    from numbers import Real
+
+    for name, bound in (("low", low), ("high", high)):
+        if bound is not None and (isinstance(bound, bool) or not isinstance(bound, Real)):
+            raise ValueError(
+                f"The {name} clipping threshold must be a number, got {bound!r}."
+            )
+    if (low is not None and low != low) or (high is not None and high != high):
+        raise ValueError(
+            f"The clipping thresholds must not be NaN, got low={low} and high={high}."
+        )
+    if low == float("inf") or high == float("-inf"):
+        raise ValueError(
+            f"The clipping thresholds would flatten the image, got low={low} and high={high}."
+        )
+    if low is not None and high is not None and low > high:
+        raise ValueError(
+            f"The low clipping threshold ({low}) must not exceed the high "
+            f"clipping threshold ({high})."
+        )
+
     clipped = get_new_image_like(
         input_image,
         np.clip(
