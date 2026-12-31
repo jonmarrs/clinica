@@ -45,6 +45,11 @@ def test_study_to_bids_id_passing(study: StudyName, study_id: str, expected: str
         (StudyName.OASIS, "OAS1_001_MR1"),
         (StudyName.IXI, "IXI_001"),
         (StudyName.IXI, "IXI0001"),
+        # An empty identifier is not a subject ID.
+        (StudyName.AIBL, ""),
+        (StudyName.UKB, ""),
+        (StudyName.GENFI, ""),
+        (StudyName.HABS, "P_"),
     ],
 )
 def test_study_to_bids_id_value_error(study: StudyName, study_id: str):
@@ -52,6 +57,22 @@ def test_study_to_bids_id_value_error(study: StudyName, study_id: str):
 
     with pytest.raises(ValueError):
         bids_id_factory(study).from_original_study_id(study_id)
+
+
+@pytest.mark.parametrize(
+    "study,bids_id",
+    [
+        (StudyName.AIBL, "sub-AIBL"),
+        (StudyName.UKB, "sub-UKB"),
+        (StudyName.GENFI, "sub-"),
+        (StudyName.HABS, "sub-HABS"),
+    ],
+)
+def test_bids_id_with_empty_identifier_value_error(study: StudyName, bids_id: str):
+    from clinica.converters.study_models import bids_id_factory
+
+    with pytest.raises(ValueError):
+        bids_id_factory(study)(bids_id)
 
 
 @pytest.mark.parametrize(
