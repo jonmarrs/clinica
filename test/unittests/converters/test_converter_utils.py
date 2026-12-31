@@ -194,6 +194,50 @@ def test_create_participants_df(
     )
 
 
+@pytest.mark.parametrize("rid_dtype", ["int64", "float64"])
+def test_create_participants_df_numeric_alternative_id_ending_in_zero(
+    tmp_path, rid_dtype
+):
+    """Numeric alternative IDs ending in 0 must not be truncated.
+
+    Regression test: the float suffix was stripped with
+    ``str.rstrip(".0")``, which strips any trailing '.'/'0' characters,
+    turning e.g. RID 1000 into "1" (and 1010 into "101").
+    """
+    from clinica.converters._utils import create_participants_df
+
+    spec_df = pd.DataFrame(
+        {
+            "BIDS CLINICA": ["participant_id", "alternative_id_1", "sex"],
+            "AIBL": [np.nan, "RID", "PTGENDER"],
+            "AIBL location": [np.nan, "ptdemog.csv", "ptdemog.csv"],
+        }
+    )
+    spec_df.to_csv(tmp_path / "participant.tsv", sep="\t", index=False)
+    clinical_path = tmp_path / "clinical_data"
+    clinical_path.mkdir()
+    pd.DataFrame(
+        {
+            "RID": pd.Series([1000, 1010, 100], dtype=rid_dtype),
+            "PTGENDER": ["Male", "Female", "Male"],
+        }
+    ).to_csv(clinical_path / "ptdemog.csv", index=False)
+
+    result = create_participants_df(
+        StudyName.AIBL,
+        clinical_specifications_folder=tmp_path,
+        clinical_data_dir=clinical_path,
+        bids_ids=["sub-AIBL1000", "sub-AIBL1010", "sub-AIBL100"],
+    ).reset_index(drop=True)
+
+    assert result["alternative_id_1"].tolist() == ["1000", "1010", "100"]
+    assert result["participant_id"].tolist() == [
+        "sub-AIBL1000",
+        "sub-AIBL1010",
+        "sub-AIBL100",
+    ]
+
+
 @pytest.mark.parametrize(
     "asked, obtained, expected",
     [
