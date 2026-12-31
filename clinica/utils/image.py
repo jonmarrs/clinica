@@ -65,7 +65,33 @@ def compute_aggregated_volume(
     if volumes_to_keep is None:
         volumes_to_keep = volumes
     else:
-        volumes_to_keep = volumes[volumes_to_keep]
+        keep = np.asarray(volumes_to_keep)
+        # An empty selection (e.g. no b0 volume under the threshold in
+        # get_b0_filter) must not aggregate to a scalar NaN that then gets
+        # written out as an image, and malformed indices must not surface
+        # as confusing AttributeError/TypeError from nibabel internals.
+        if keep.ndim != 1:
+            raise ValueError(
+                "volumes_to_keep must be a 1D array of volume indices, "
+                f"got an array with shape {keep.shape}."
+            )
+        if keep.size == 0 or (keep.dtype == bool and not keep.any()):
+            raise ValueError(
+                "volumes_to_keep selects no volume: at least one volume "
+                "must be kept for aggregation."
+            )
+        if keep.dtype == bool:
+            if keep.shape[0] != len(volumes):
+                raise ValueError(
+                    "A boolean volumes_to_keep mask must have one entry per "
+                    f"volume ({len(volumes)}), got {keep.shape[0]} entries."
+                )
+        elif not np.issubdtype(keep.dtype, np.integer):
+            raise ValueError(
+                "volumes_to_keep must contain integer volume indices, "
+                f"got dtype {keep.dtype}."
+            )
+        volumes_to_keep = volumes[keep]
     data = [
         volume.get_fdata(dtype="float32").astype(np.float32)
         for volume in volumes_to_keep
