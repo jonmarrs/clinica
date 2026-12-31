@@ -291,9 +291,17 @@ def _select_run(files: list[str]) -> str:
 def _get_run_number(filename: str) -> str:
     import re
 
-    matches = re.match(r".*_run-(\d+).*", filename)
-    if matches:
-        return matches[1]
+    # Only the file name itself carries BIDS entities: a "_run-<n>" in a
+    # parent directory must not be mistaken for this file's run, the run
+    # label must be purely numeric (not e.g. "01abc"), and there must be
+    # exactly one run entity, as the error message states. The previous
+    # greedy ``.*_run-(\d+).*`` matched directories, truncated labels,
+    # and silently picked the last of several run entities.
+    matches = re.findall(
+        r"(?:^|_)run-(\d+)(?=_|\.|$)", Path(filename).name
+    )
+    if len(matches) == 1:
+        return matches[0]
     raise ValueError(f"Filename {filename} should contain one and only one run entity.")
 
 
