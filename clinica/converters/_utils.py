@@ -162,7 +162,7 @@ def create_participants_df(
                     if not pd.isnull(file_to_read.at[j, participant_fields_db[i]]):
                         value_to_append = str(
                             file_to_read.at[j, participant_fields_db[i]]
-                        ).rstrip(".0")
+                        ).removesuffix(".0")
                     else:
                         value_to_append = np.NaN
                 else:
