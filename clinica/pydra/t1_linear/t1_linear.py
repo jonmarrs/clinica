@@ -19,9 +19,15 @@ registration_syn_quick = RegistrationSynQuick(transform_type="a")
 def crop_image_task(input_image: PathLike, output_dir: PathLike) -> PurePath:
     from pathlib import Path
 
-    from clinica.utils.image import crop_nifti
+    from clinica.utils.image import crop_nifti_using_t1_mni_template
 
-    return crop_nifti(Path(input_image), Path(output_dir))
+    # crop_nifti's second positional argument is the bounding box, not the
+    # output directory: passing output_dir there raised
+    # "TypeError: 'PosixPath' object is not subscriptable" and never cropped.
+    # Like the nipype t1-linear pipeline, crop against the T1 MNI template.
+    return crop_nifti_using_t1_mni_template(
+        Path(input_image), output_dir=Path(output_dir)
+    )
 
 
 @clinica_io
