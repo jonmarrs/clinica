@@ -39,6 +39,59 @@ def test_compute_aggregated_volume(tmp_path, aggregator, expected_value):
     )
 
 
+@pytest.mark.parametrize(
+    "volumes_to_keep",
+    [
+        np.array([], dtype=int),  # e.g. no b0 volume under the threshold
+        [],
+        np.array([False, False, False, False]),
+        np.array([[0, 1]]),
+        np.array(1),
+        np.array([0.0, 1.0]),
+        np.array([True, False]),  # mask shorter than the volume count
+    ],
+)
+def test_compute_aggregated_volume_invalid_volumes_to_keep(tmp_path, volumes_to_keep):
+    from clinica.utils.image import compute_aggregated_volume
+
+    img = nib.Nifti1Image(np.ones((5, 5, 5, 4)), affine=np.eye(4))
+    nib.save(img, tmp_path / "foo.nii.gz")
+
+    # An empty selection must raise instead of aggregating to a scalar NaN.
+    with pytest.raises(ValueError, match="volumes_to_keep"):
+        compute_aggregated_volume(
+            tmp_path / "foo.nii.gz", np.average, volumes_to_keep
+        )
+    with pytest.raises(ValueError, match="volumes_to_keep"):
+        compute_aggregated_volume(tmp_path / "foo.nii.gz", None, volumes_to_keep)
+
+
+@pytest.mark.parametrize(
+    "volumes_to_keep",
+    [
+        np.array([0, 2]),
+        [0, 2],
+        np.array([True, False, True, False]),
+        np.array([-1]),
+    ],
+)
+def test_compute_aggregated_volume_volumes_to_keep(tmp_path, volumes_to_keep):
+    from clinica.utils.image import compute_aggregated_volume
+
+    img_data = np.zeros((5, 5, 5, 4))
+    img_data[..., 0] = 1.0
+    img_data[..., 2] = 3.0
+    img_data[..., 3] = 5.0
+    img = nib.Nifti1Image(img_data, affine=np.eye(4))
+    nib.save(img, tmp_path / "foo.nii.gz")
+
+    expected_value = 5.0 if np.asarray(volumes_to_keep).tolist() == [-1] else 2.0
+    assert_array_equal(
+        compute_aggregated_volume(tmp_path / "foo.nii.gz", np.average, volumes_to_keep),
+        np.full((5, 5, 5), expected_value),
+    )
+
+
 def test_get_new_image_like(tmp_path):
     from clinica.utils.image import get_new_image_like
 
