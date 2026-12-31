@@ -56,6 +56,12 @@ def crop_nifti_task(input_img: os.PathLike, output_dir: os.PathLike) -> os.PathL
     """
     from pathlib import Path
 
-    from clinica.utils.image import crop_nifti
+    from clinica.utils.image import crop_nifti_using_t1_mni_template
 
-    return crop_nifti(Path(input_img), Path(output_dir))
+    # crop_nifti's second positional argument is the bounding box, not the
+    # output directory: passing output_dir there raised
+    # "TypeError: 'PosixPath' object is not subscriptable" and never cropped.
+    # Like the nipype pet-linear pipeline, crop against the T1 MNI template.
+    return crop_nifti_using_t1_mni_template(
+        Path(input_img), output_dir=Path(output_dir)
+    )
