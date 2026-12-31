@@ -135,7 +135,7 @@ class AIBLBIDSSubjectID(BIDSSubjectID):
     to a bids id sub-ADNIY and reciprocally."""
 
     def validate(self, value: str) -> str:
-        if re.fullmatch(r"sub-AIBL\d*", value):
+        if re.fullmatch(r"sub-AIBL\d+", value):
             return value
         raise ValueError(
             f"BIDS AIBL subject ID {value} is not properly formatted. "
@@ -144,7 +144,7 @@ class AIBLBIDSSubjectID(BIDSSubjectID):
 
     @classmethod
     def from_original_study_id(cls, study_id: str) -> str:
-        if re.fullmatch(r"\d*", study_id):
+        if re.fullmatch(r"\d+", study_id):
             return "sub-AIBL" + study_id
         raise ValueError(
             f"Raw AIBL subject ID {study_id} is not properly formatted. "
@@ -160,7 +160,7 @@ class UKBBIDSSubjectID(BIDSSubjectID):
     to a bids id sub-ADNIY and reciprocally."""
 
     def validate(self, value: str) -> str:
-        if re.fullmatch(r"sub-UKB\d*", value):
+        if re.fullmatch(r"sub-UKB\d+", value):
             return value
         raise ValueError(
             f"BIDS UKB subject ID {value} is not properly formatted. "
@@ -169,7 +169,7 @@ class UKBBIDSSubjectID(BIDSSubjectID):
 
     @classmethod
     def from_original_study_id(cls, study_id: str) -> str:
-        if re.fullmatch(r"\d*", study_id):
+        if re.fullmatch(r"\d+", study_id):
             return "sub-UKB" + study_id
         raise ValueError(
             f"Raw UKB subject ID {study_id} is not properly formatted. "
@@ -185,7 +185,7 @@ class GENFIBIDSSubjectID(BIDSSubjectID):
     to a bids id sub-Y and reciprocally."""
 
     def validate(self, value: str) -> str:
-        if re.fullmatch(r"sub-\w*", value):
+        if re.fullmatch(r"sub-\w+", value):
             return value
         raise ValueError(
             f"BIDS GENFI subject ID {value} is not properly formatted. "
@@ -194,7 +194,7 @@ class GENFIBIDSSubjectID(BIDSSubjectID):
 
     @classmethod
     def from_original_study_id(cls, study_id: str) -> str:
-        if re.fullmatch(r"\w*", study_id):
+        if re.fullmatch(r"\w+", study_id):
             return "sub-" + study_id
         raise ValueError(
             f"Raw GENFI subject ID {study_id} is not properly formatted. "
@@ -260,7 +260,7 @@ class HABSBIDSSubjectID(BIDSSubjectID):
     to a bids id sub-HABSY and reciprocally."""
 
     def validate(self, value: str) -> str:
-        if re.fullmatch(r"sub-HABS\w*", value):
+        if re.fullmatch(r"sub-HABS\w+", value):
             return value
         raise ValueError(
             f"BIDS HABS subject ID {value} is not properly formatted. "
@@ -269,7 +269,7 @@ class HABSBIDSSubjectID(BIDSSubjectID):
 
     @classmethod
     def from_original_study_id(cls, study_id: str) -> str:
-        if re.fullmatch(r"P_\w*", study_id):
+        if re.fullmatch(r"P_\w+", study_id):
             return study_id.replace("P_", "sub-HABS")
         raise ValueError(
             f"Raw HABS subject ID {study_id} is not properly formatted. "
