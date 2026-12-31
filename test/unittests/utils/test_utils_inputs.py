@@ -90,6 +90,24 @@ def test_get_run_number(tmp_path, filename, expected_run_number):
     assert _get_run_number(str(tmp_path / "bids" / filename)) == expected_run_number
 
 
+@pytest.mark.parametrize(
+    "filename",
+    [
+        # Run entity only in a parent directory, not in the file name.
+        "foo_run-99/bar.txt",
+        # Run label is not purely numeric.
+        "sub-01_run-01abc_T1w.nii.gz",
+        # More than one run entity.
+        "sub-01_run-01_run-02_T1w.nii.gz",
+    ],
+)
+def test_get_run_number_rejects_invalid(tmp_path, filename):
+    from clinica.utils.inputs import _get_run_number
+
+    with pytest.raises(ValueError, match="one and only one run entity"):
+        _get_run_number(str(tmp_path / filename))
+
+
 def test_select_run(tmp_path):
     from clinica.utils.inputs import _select_run
 
